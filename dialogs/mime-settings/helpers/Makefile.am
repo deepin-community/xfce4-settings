@@ -4,6 +4,7 @@ defaults_DATA = helpers.rc
 
 desktopdir = $(datadir)/xfce4/helpers
 desktop_in_in_files =							\
+	alacritty.desktop.in.in							\
 	aterm.desktop.in.in							\
 	balsa.desktop.in.in							\
 	brave.desktop.in.in							\
@@ -25,6 +26,7 @@ desktop_in_in_files =							\
 	icedove.desktop.in.in						\
 	iceweasel.desktop.in.in						\
 	jumanji.desktop.in.in						\
+	kitty.desktop.in.in							\
 	kmail.desktop.in.in							\
 	konqueror.desktop.in.in						\
 	links.desktop.in.in							\
@@ -37,6 +39,7 @@ desktop_in_in_files =							\
 	netscape-navigator.desktop.in.in			\
 	nxterm.desktop.in.in						\
 	opera-browser.desktop.in.in					\
+	opera-mailer.desktop.in.in					\
 	pcmanfm.desktop.in.in						\
 	pcmanfm-qt.desktop.in.in					\
 	qterminal.desktop.in.in						\
@@ -63,7 +66,9 @@ desktop_in_files = $(desktop_in_in_files:.desktop.in.in=.desktop.in)
 desktop_DATA = $(desktop_in_files:.desktop.in=.desktop)
 %.desktop.in: %.desktop.in.in
 	sed -e 's,\@HELPERDIR\@,$(HELPER_PATH_PREFIX)/xfce4,g' < $< > $@
-@INTLTOOL_DESKTOP_RULE@
+
+%.desktop: %.desktop.in
+	$(AM_V_GEN) $(MSGFMT) --desktop --template $< -d $(top_srcdir)/po -o $@
 
 xfce4_composedir = $(HELPER_PATH_PREFIX)/xfce4
 xfce4_compose_SCRIPTS =						\

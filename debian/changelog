@@ -1,3 +1,122 @@
+xfce4-settings (4.20.1-1) unstable; urgency=medium
+
+  * New upstream version 4.20.1
+  * d/control: add version on xfconf b-dep following upstream
+
+ -- Yves-Alexis Perez <corsac@debian.org>  Sat, 15 Feb 2025 11:36:40 +0100
+
+xfce4-settings (4.20.0-2) unstable; urgency=medium
+
+  * Team upload.
+  * d/control: Correct B-D, libgarcon-1-0-dev → libgarcon-1-dev.
+    (Closes: #1092157)
+
+ -- Unit 193 <unit193@debian.org>  Sun, 12 Jan 2025 22:56:27 -0500
+
+xfce4-settings (4.20.0-1) unstable; urgency=medium
+
+  * New upstream version 4.20.0
+  * Upload to unstable
+
+ -- Yves-Alexis Perez <corsac@debian.org>  Wed, 18 Dec 2024 20:56:02 +0100
+
+xfce4-settings (4.19.3-1) experimental; urgency=medium
+
+  * Team upload.
+
+  [ Yves-Alexis Perez ]
+  * disable upower-glib support (Closes: #1077277)
+
+  [ Mateusz Łukasik ]
+  * New upstream version 4.19.3
+
+ -- Mateusz Łukasik <mati75@linuxmint.pl>  Fri, 08 Nov 2024 18:46:13 +0100
+
+xfce4-settings (4.19.2-1) experimental; urgency=medium
+
+  * Team upload.
+
+  [ Mateusz Łukasik ]
+  * New upstream version 4.19.1
+  * Refresh patches.
+  * Add to install new files.
+
+  [ Unit 193 ]
+  * New upstream version 4.19.2.
+  * d/control:
+    - Replace intltool with gettext.
+  * d/control:
+    - B-D on libgtk-layer-shell-dev, libwayland-dev, libxml2-utils.
+    - Bump version constraint on libxfce4ui-2-dev.
+  * d/rules: Delete '*.la' files.
+  * Update Standards-Version to 4.7.0.
+
+ -- Unit 193 <unit193@debian.org>  Sat, 04 May 2024 02:11:06 -0400
+
+xfce4-settings (4.18.3-1) unstable; urgency=medium
+
+  * New upstream version 4.18.3
+  * d/patches: rebase for new upstream
+
+ -- Yves-Alexis Perez <corsac@debian.org>  Thu, 06 Jul 2023 18:35:02 +0200
+
+xfce4-settings (4.18.2-1) unstable; urgency=medium
+
+  * Team upload.
+  * New upstream version 4.18.2.
+    - Refresh patch.
+
+ -- Unit 193 <unit193@debian.org>  Mon, 27 Feb 2023 00:30:02 -0500
+
+xfce4-settings (4.18.1-1) unstable; urgency=medium
+
+  * Team upload.
+  * New upstream version 4.18.1.
+    - xfsettingsd: Make CSD (client side decorations) for dialogs opt-in.
+  * Update Standards-Version to 4.6.2.
+
+ -- Unit 193 <unit193@debian.org>  Sun, 08 Jan 2023 00:26:57 -0500
+
+xfce4-settings (4.18.0-1) unstable; urgency=medium
+
+  * Team upload.
+  * New upstream version 4.18.0.
+  * d/control: Set 4.17 version constraints on libxfce4(util,ui).
+  * d/rules: Opt-out of trimmed changelogs, install NEWS as changelog.
+
+ -- Unit 193 <unit193@debian.org>  Thu, 15 Dec 2022 20:32:56 -0500
+
+xfce4-settings (4.16.5-1) unstable; urgency=medium
+
+  * Team upload.
+  * New upstream version 4.16.5.
+
+ -- Unit 193 <unit193@debian.org>  Mon, 14 Nov 2022 19:50:09 -0500
+
+xfce4-settings (4.16.4-1) unstable; urgency=medium
+
+  * Team upload.
+
+  [ Debian Janitor ]
+  * Remove constraints unnecessary since buster
+
+  [ Unit 193 ]
+  * New upstream version 4.16.4.
+    - Escape characters which do not belong into an URI/URL.
+      Closes: #1023732, CVE-2022-45062.
+  * d/control: Drop version constraints no longer needed.
+
+ -- Unit 193 <unit193@debian.org>  Fri, 11 Nov 2022 18:43:28 -0500
+
+xfce4-settings (4.16.3-1) unstable; urgency=medium
+
+  * Team upload.
+  * New upstream version 4.16.3.
+  * d/rules: Drop --as-needed, default in stable now.
+  * Update Standards-Version to 4.6.1.
+
+ -- Unit 193 <unit193@debian.org>  Wed, 06 Jul 2022 05:08:40 -0400
+
 xfce4-settings (4.16.2-1) unstable; urgency=medium
 
   * Team upload.

@@ -3,9 +3,9 @@
 Version=1.0
 Icon=brave
 Type=X-XFCE-Helper
-_Name=Brave
+Name=Brave
 StartupNotify=true
-X-XFCE-Binaries=brave;
+X-XFCE-Binaries=brave;com.brave.Browser;
 X-XFCE-Category=WebBrowser
 X-XFCE-Commands=%B;
 X-XFCE-CommandsWithParameter=%B "%s";

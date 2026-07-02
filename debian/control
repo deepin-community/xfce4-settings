@@ -4,23 +4,25 @@ Priority: optional
 Maintainer: Debian Xfce Maintainers <debian-xfce@lists.debian.org>
 Uploaders: Yves-Alexis Perez <corsac@debian.org>
 Build-Depends: debhelper-compat (= 13),
-               intltool,
+               gettext,
                libcolord-dev,
-               libexo-2-dev (>= 4.15.1),
-               libgarcon-1-0-dev,
+               libexo-2-dev,
+               libgarcon-1-dev,
                libgtk-3-dev,
+               libgtk-layer-shell-dev,
                libnotify-dev,
-               libupower-glib-dev (>= 0.99),
+               libwayland-dev,
                libxcursor-dev,
-               libxfce4ui-2-dev (>= 4.15.1),
-               libxfce4util-dev (>= 4.15.2),
-               libxfconf-0-dev (>= 4.13.0),
-               libxklavier-dev (>= 5.0),
+               libxfce4ui-2-dev (>= 4.19.5),
+               libxfce4util-dev (>= 4.17.2),
+               libxfconf-0-dev (>= 4.19.3),
+               libxklavier-dev,
+               libxml2-utils,
                libxrandr-dev,
-               xfce4-dev-tools (>= 4.15),
+               xfce4-dev-tools,
                xserver-xorg-input-libinput-dev
 Rules-Requires-Root: no
-Standards-Version: 4.5.1
+Standards-Version: 4.7.0
 Homepage: https://docs.xfce.org/xfce/xfce4-settings/start
 Vcs-Git: https://salsa.debian.org/xfce-team/desktop/xfce4-settings.git
 Vcs-Browser: https://salsa.debian.org/xfce-team/desktop/xfce4-settings
@@ -28,7 +30,7 @@ Vcs-Browser: https://salsa.debian.org/xfce-team/desktop/xfce4-settings
 Package: xfce4-settings
 Architecture: any
 Depends: exo-utils,
-         libgarcon-common (>= 0.2.0),
+         libgarcon-common,
          xfce4-helpers,
          xfconf,
          ${misc:Depends},
