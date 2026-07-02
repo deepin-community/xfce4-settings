@@ -18,52 +18,53 @@
  */
 
 #ifdef HAVE_CONFIG_H
-#include <config.h>
+#include "config.h"
 #endif
 
-#ifdef HAVE_STDLIB_H
-#include <stdlib.h>
-#endif
-#ifdef HAVE_STRING_H
-#include <string.h>
-#endif
-#ifdef HAVE_MATH_H
-#include <math.h>
-#endif
+#include "mouse-dialog_ui.h"
 
-#include <xfsettingsd/pointers-defines.h>
+#include "xfsettingsd/pointers-defines.h"
+
+#include <cairo-gobject.h>
+#include <gdk/gdkx.h>
+#include <gtk/gtk.h>
+#include <gtk/gtkx.h>
+#include <libxfce4ui/libxfce4ui.h>
+#include <libxfce4util/libxfce4util.h>
+#include <xfconf/xfconf.h>
+
 #ifdef HAVE_XCURSOR
 #include <X11/Xcursor/Xcursor.h>
-
 #include <gio/gio.h>
 #endif /* !HAVE_XCURSOR */
 
 #ifdef HAVE_LIBINPUT
-#include "libinput-properties.h"
+#include <libinput-properties.h>
 #endif /* HAVE_LIBINPUT */
 
-#include <gtk/gtk.h>
-#include <gtk/gtkx.h>
-#include <gdk/gdkx.h>
-
-#include <xfconf/xfconf.h>
-#include <libxfce4util/libxfce4util.h>
-#include <libxfce4ui/libxfce4ui.h>
-
-#include "mouse-dialog_ui.h"
+#ifdef HAVE_MATH_H
+#include <math.h>
+#endif
 
 /* settings */
 #ifdef HAVE_XCURSOR
-#define PREVIEW_ROWS    (3)
+#define PREVIEW_ROWS (3)
 #define PREVIEW_COLUMNS (6)
-#define PREVIEW_SIZE    (24)
+#define PREVIEW_SIZE (24)
 #define PREVIEW_SPACING (2)
 #endif /* !HAVE_XCURSOR */
 
+#ifdef HAVE_LIBINPUT
+/* if we have an old header file */
+#ifndef LIBINPUT_PROP_HIRES_WHEEL_SCROLL_ENABLED
+#define LIBINPUT_PROP_HIRES_WHEEL_SCROLL_ENABLED "libinput High Resolution Wheel Scroll Enabled"
+#endif
+#endif
+
 
 /* global setting channels */
-XfconfChannel *xsettings_channel;
-XfconfChannel *pointers_channel;
+static XfconfChannel *xsettings_channel;
+static XfconfChannel *pointers_channel;
 
 /* lock counter to avoid signals during updates */
 static gint locked = 0;
@@ -80,18 +81,16 @@ static gint device_presence_event_type = 0;
 static gint opt_socket_id = 0;
 static gchar *opt_device_name = NULL;
 static gboolean opt_version = FALSE;
-static GOptionEntry option_entries[] =
-{
-    { "device", 'd', 0, G_OPTION_ARG_STRING, &opt_device_name, N_("Active device in the dialog"), N_("DEVICE NAME") },
-    { "socket-id", 's', G_OPTION_FLAG_IN_MAIN, G_OPTION_ARG_INT, &opt_socket_id, N_("Settings manager socket"), N_("SOCKET ID") },
-    { "version", 'v', 0, G_OPTION_ARG_NONE, &opt_version, N_("Version information"), NULL },
+static GOptionEntry option_entries[] = {
+    { "device", 'd', 0, G_OPTION_ARG_STRING, &opt_device_name, N_ ("Active device in the dialog"), N_ ("DEVICE NAME") },
+    { "socket-id", 's', G_OPTION_FLAG_IN_MAIN, G_OPTION_ARG_INT, &opt_socket_id, N_ ("Settings manager socket"), N_ ("SOCKET ID") },
+    { "version", 'v', 0, G_OPTION_ARG_NONE, &opt_version, N_ ("Version information"), NULL },
     { NULL }
 };
 
 #ifdef HAVE_XCURSOR
-static const gchar *gsettings_category_gnome_interface = "org.gnome.desktop.interface";
-
 /* icon names for the preview widget */
+/* clang-format off */
 static const gchar *preview_names[] = {
     "left_ptr",            "left_ptr_watch",    "watch",             "hand2",
     "question_arrow",      "sb_h_double_arrow", "sb_v_double_arrow", "bottom_left_corner",
@@ -103,6 +102,7 @@ static const gchar *preview_names[] = {
     "draped_box",          "left_side",         "left_tee",          "ll_angle",
     "top_side",            "top_tee"
 };
+/* clang-format on */
 
 enum
 {
@@ -125,34 +125,56 @@ enum
 
 typedef union
 {
-    gchar   c;
-    guchar  uc;
-    gint16  i16;
+    gchar c;
+    guchar uc;
+    gint16 i16;
     guint16 u16;
-    gint32  i32;
+    gint32 i32;
     guint32 u32;
-    float   f;
-    Atom    a;
+    float f;
+    Atom a;
 } propdata_t;
 
+#ifdef HAVE_LIBINPUT
+typedef enum
+{
+    LIBINPUT_CLICK_METHOD_NONE = 0,
+    LIBINPUT_CLICK_METHOD_BUTTON_AREAS = 1 << 0,
+    LIBINPUT_CLICK_METHOD_CLICK_FINGER = 1 << 1,
+} LibinputClickMethod;
+
+
+
+typedef enum
+{
+    LIBINPUT_ACCEL_PROFILE_NONE = 0,
+    LIBINPUT_ACCEL_PROFILE_ADAPTIVE = 1 << 0,
+    LIBINPUT_ACCEL_PROFILE_FLAT = 1 << 1,
+    LIBINPUT_ACCEL_PROFILE_CUSTOM = 1 << 2,
+} LibinputAccelProfile;
+
+
+
+static gboolean libinput_supports_custom_accel_profile = FALSE; // Requires libinput 1.23.0
+#endif
 
 
 static gchar *
 mouse_settings_format_value_px (GtkScale *scale,
-                                gdouble   value)
+                                gdouble value)
 {
-   /* pixel value for some of the scales in the dialog */
-   return g_strdup_printf (_("%g px"), value);
+    /* pixel value for some of the scales in the dialog */
+    return g_strdup_printf (_("%g px"), value);
 }
 
 
 
 static gchar *
 mouse_settings_format_value_ms (GtkScale *scale,
-                                gdouble   value)
+                                gdouble value)
 {
-   /* miliseconds value for some of the scales in the dialog */
-   return g_strdup_printf (_("%g ms"), value);
+    /* miliseconds value for some of the scales in the dialog */
+    return g_strdup_printf (_("%g ms"), value);
 }
 
 
@@ -160,30 +182,31 @@ mouse_settings_format_value_ms (GtkScale *scale,
 #ifdef DEVICE_PROPERTIES
 static gchar *
 mouse_settings_format_value_s (GtkScale *scale,
-                               gdouble   value)
+                               gdouble value)
 {
-   /* seconds value for some of the scales in the dialog */
-   return g_strdup_printf (_("%.1f s"), value);
+    /* seconds value for some of the scales in the dialog */
+    return g_strdup_printf (_("%.1f s"), value);
 }
 #endif
 
 
 
-
 #ifdef HAVE_XCURSOR
-static GdkPixbuf *
+static cairo_surface_t *
 mouse_settings_themes_pixbuf_from_filename (const gchar *filename,
-                                            guint        size)
+                                            guint size,
+                                            gint scale_factor)
 {
     XcursorImage *image;
-    GdkPixbuf    *scaled, *pixbuf = NULL;
-    gsize         bsize;
-    guchar       *buffer, *p, tmp;
-    gdouble       wratio, hratio;
-    gint          dest_width, dest_height;
+    GdkPixbuf *scaled, *pixbuf = NULL;
+    gsize bsize;
+    guchar *buffer, *p, tmp;
+    gdouble wratio, hratio;
+    gint dest_width, dest_height;
+    guint full_size = size * scale_factor;
 
     /* load the image */
-    image = XcursorFilenameLoadImage (filename, size);
+    image = XcursorFilenameLoadImage (filename, full_size);
     if (G_LIKELY (image))
     {
         /* buffer size */
@@ -207,25 +230,25 @@ mouse_settings_themes_pixbuf_from_filename (const gchar *filename,
         pixbuf = gdk_pixbuf_new_from_data (buffer, GDK_COLORSPACE_RGB, TRUE,
                                            8, image->width, image->height,
                                            4 * image->width,
-                                           (GdkPixbufDestroyNotify) (void (*)(void)) g_free, NULL);
+                                           (GdkPixbufDestroyNotify) (void (*) (void)) g_free, NULL);
 
         /* don't leak when creating the pixbuf failed */
         if (G_UNLIKELY (pixbuf == NULL))
             g_free (buffer);
 
         /* scale pixbuf if needed */
-        if (pixbuf && (image->height > size || image->width > size))
+        if (pixbuf && (image->height > full_size || image->width > full_size))
         {
             /* calculate the ratio */
-            wratio = (gdouble) image->width / (gdouble) size;
-            hratio = (gdouble) image->height / (gdouble) size;
+            wratio = (gdouble) image->width / (gdouble) full_size;
+            hratio = (gdouble) image->height / (gdouble) full_size;
 
             /* init */
-            dest_width = dest_height = size;
+            dest_width = dest_height = full_size;
 
             /* set dest size */
             if (hratio > wratio)
-                dest_width  = rint (image->width / hratio);
+                dest_width = rint (image->width / hratio);
             else
                 dest_height = rint (image->height / wratio);
 
@@ -241,106 +264,106 @@ mouse_settings_themes_pixbuf_from_filename (const gchar *filename,
         XcursorImageDestroy (image);
     }
 
-    return pixbuf;
+    if (G_LIKELY (pixbuf != NULL))
+    {
+        cairo_surface_t *surface = gdk_cairo_surface_create_from_pixbuf (pixbuf, scale_factor, NULL);
+        g_object_unref (pixbuf);
+        return surface;
+    }
+    else
+    {
+        return NULL;
+    }
 }
 
 
 
-static GdkPixbuf *
-mouse_settings_themes_preview_icon (const gchar *path)
+static cairo_surface_t *
+mouse_settings_themes_preview_icon (const gchar *path,
+                                    gint scale_factor)
 {
-    GdkPixbuf *pixbuf = NULL;
-    gchar     *filename;
+    cairo_surface_t *surface = NULL;
+    gchar *filename;
 
     /* we only try the normal cursor, it is (most likely) always there */
     filename = g_build_filename (path, "left_ptr", NULL);
 
-    /* try to load the pixbuf */
-    pixbuf = mouse_settings_themes_pixbuf_from_filename (filename, PREVIEW_SIZE);
+    /* try to load the preview */
+    surface = mouse_settings_themes_pixbuf_from_filename (filename, PREVIEW_SIZE, scale_factor);
 
     /* cleanup */
     g_free (filename);
 
-    return pixbuf;
+    return surface;
 }
 
 
 
 static void
 mouse_settings_themes_preview_image (const gchar *path,
-                                     GtkImage    *image)
+                                     GtkImage *image)
 {
-    GdkPixbuf *pixbuf;
-    GdkPixbuf *preview;
-    guint      i, position;
-    gchar     *filename;
-    gint       dest_x, dest_y;
+    cairo_surface_t *preview;
+    cairo_t *cr;
+    guint i, position;
+    gint scale_factor;
 
     /* create an empty preview image */
-    preview = gdk_pixbuf_new (GDK_COLORSPACE_RGB, TRUE, 8,
-                              (PREVIEW_SIZE + PREVIEW_SPACING) * PREVIEW_COLUMNS - PREVIEW_SPACING,
-                              (PREVIEW_SIZE + PREVIEW_SPACING) * PREVIEW_ROWS - PREVIEW_SPACING);
+    scale_factor = gtk_widget_get_scale_factor (GTK_WIDGET (image));
+    preview = cairo_image_surface_create (CAIRO_FORMAT_ARGB32,
+                                          ((PREVIEW_SIZE + PREVIEW_SPACING) * PREVIEW_COLUMNS - PREVIEW_SPACING) * scale_factor,
+                                          ((PREVIEW_SIZE + PREVIEW_SPACING) * PREVIEW_ROWS - PREVIEW_SPACING) * scale_factor);
+    cairo_surface_set_device_scale (preview, scale_factor, scale_factor);
+    cr = cairo_create (preview);
 
-    if (G_LIKELY (preview))
+    for (i = 0, position = 0; i < G_N_ELEMENTS (preview_names); i++)
     {
-        /* make the pixbuf transparent */
-        gdk_pixbuf_fill (preview, 0x00000000);
+        /* create cursor filename and try to load the pixbuf */
+        gchar *filename = g_build_filename (path, preview_names[i], NULL);
+        cairo_surface_t *surface = mouse_settings_themes_pixbuf_from_filename (filename, PREVIEW_SIZE, scale_factor);
 
-        for (i = 0, position = 0; i < G_N_ELEMENTS (preview_names); i++)
+        g_free (filename);
+
+        if (G_LIKELY (surface))
         {
-            /* create cursor filename and try to load the pixbuf */
-            filename = g_build_filename (path, preview_names[i], NULL);
-            pixbuf = mouse_settings_themes_pixbuf_from_filename (filename, PREVIEW_SIZE);
-            g_free (filename);
+            gint dest_x, dest_y;
 
-            if (G_LIKELY (pixbuf))
-            {
-                /* calculate the icon position */
-                dest_x = (position % PREVIEW_COLUMNS) * (PREVIEW_SIZE + PREVIEW_SPACING);
-                dest_y = (position / PREVIEW_COLUMNS) * (PREVIEW_SIZE + PREVIEW_SPACING);
+            cairo_save (cr);
 
-                /* render it in the preview */
-                gdk_pixbuf_scale (pixbuf, preview, dest_x, dest_y,
-                                  gdk_pixbuf_get_width (pixbuf),
-                                  gdk_pixbuf_get_height (pixbuf),
-                                  dest_x, dest_y,
-                                  1.00, 1.00, GDK_INTERP_BILINEAR);
+            /* calculate the icon position */
+            dest_x = (position % PREVIEW_COLUMNS) * (PREVIEW_SIZE + PREVIEW_SPACING);
+            dest_y = (position / PREVIEW_COLUMNS) * (PREVIEW_SIZE + PREVIEW_SPACING);
+            cairo_translate (cr, dest_x, dest_y);
 
+            cairo_set_source_surface (cr, surface, 0, 0);
+            cairo_paint (cr);
 
-                /* release the pixbuf */
-                g_object_unref (G_OBJECT (pixbuf));
+            cairo_restore (cr);
+            cairo_surface_destroy (surface);
 
-                /* break if we've added enough icons */
-                if (++position >= PREVIEW_ROWS * PREVIEW_COLUMNS)
-                    break;
-            }
+            /* break if we've added enough icons */
+            if (++position >= PREVIEW_ROWS * PREVIEW_COLUMNS)
+                break;
         }
-
-        /* set the image */
-        gtk_image_set_from_pixbuf (GTK_IMAGE (image), preview);
-
-        /* release the pixbuf */
-        g_object_unref (G_OBJECT (preview));
     }
-    else
-    {
-        /* clear the image */
-        gtk_image_clear (GTK_IMAGE (image));
-    }
+
+    cairo_destroy (cr);
+
+    gtk_image_set_from_surface (image, preview);
+    cairo_surface_destroy (preview);
 }
 
 
 
 static void
 mouse_settings_themes_selection_changed (GtkTreeSelection *selection,
-                                         GtkBuilder       *builder)
+                                         GtkBuilder *builder)
 {
     GtkTreeModel *model;
-    GtkTreeIter   iter;
-    gboolean      has_selection;
-    gchar        *path, *name;
-    GObject      *image;
-    g_autoptr(GSettings) gsettings = NULL;
+    GtkTreeIter iter;
+    gboolean has_selection;
+    gchar *path, *name;
+    GObject *image;
 
     has_selection = gtk_tree_selection_get_selected (selection, &model, &iter);
     if (G_LIKELY (has_selection))
@@ -357,13 +380,6 @@ mouse_settings_themes_selection_changed (GtkTreeSelection *selection,
         if (locked == 0)
         {
             xfconf_channel_set_string (xsettings_channel, "/Gtk/CursorThemeName", name);
-
-            /* Keep gsettings in sync */
-            gsettings = g_settings_new (gsettings_category_gnome_interface);
-            if (gsettings)
-            {
-                g_settings_set_string (gsettings, "cursor-theme", name);
-            }
         }
 
         /* cleanup */
@@ -376,12 +392,12 @@ mouse_settings_themes_selection_changed (GtkTreeSelection *selection,
 
 static gint
 mouse_settings_themes_sort_func (GtkTreeModel *model,
-                                 GtkTreeIter  *a,
-                                 GtkTreeIter  *b,
-                                 gpointer      user_data)
+                                 GtkTreeIter *a,
+                                 GtkTreeIter *b,
+                                 gpointer user_data)
 {
     gchar *name_a, *name_b;
-    gint   retval;
+    gint retval;
 
     /* get the names from the model */
     gtk_tree_model_get (model, a, COLUMN_THEME_DISPLAY_NAME, &name_a, -1);
@@ -394,9 +410,9 @@ mouse_settings_themes_sort_func (GtkTreeModel *model,
         name_b = g_strdup ("");
 
     /* sort the names but keep Default on top */
-    if (g_utf8_collate (name_a, _("Default")) == 0)
+    if (g_utf8_collate (name_a, _( "Default")) == 0)
         retval = -1;
-    else if (g_utf8_collate (name_b, _("Default")) == 0)
+    else if (g_utf8_collate (name_b, _( "Default")) == 0)
         retval = 1;
     else
         retval = g_utf8_collate (name_a, name_b);
@@ -413,28 +429,28 @@ mouse_settings_themes_sort_func (GtkTreeModel *model,
 static void
 mouse_settings_themes_populate_store (GtkBuilder *builder)
 {
-    const gchar        *path;
-    gchar             **basedirs;
-    gint                i;
-    gchar              *homedir;
-    GDir               *dir;
-    const gchar        *theme;
-    gchar              *filename;
-    gchar              *index_file;
-    XfceRc             *rc;
-    const gchar        *name;
-    const gchar        *comment;
-    GtkTreeIter         iter;
-    gint                position = 0;
-    GdkPixbuf          *pixbuf;
-    gchar              *active_theme;
-    GtkTreePath        *active_path = NULL;
-    GtkListStore       *store;
-    GtkCellRenderer    *renderer;
-    GtkTreeViewColumn  *column;
-    GObject            *treeview;
-    GtkTreeSelection   *selection;
-    gchar              *comment_escaped;
+    const gchar *path;
+    gchar **basedirs;
+    gint i;
+    gchar *homedir;
+    GDir *dir;
+    const gchar *theme;
+    gchar *filename;
+    gchar *index_file;
+    XfceRc *rc;
+    const gchar *name;
+    const gchar *comment;
+    GtkTreeIter iter;
+    gint position = 0;
+    gchar *active_theme;
+    GtkTreePath *active_path = NULL;
+    GtkListStore *store;
+    GtkCellRenderer *renderer;
+    GtkTreeViewColumn *column;
+    GObject *treeview;
+    GtkTreeSelection *selection;
+    gchar *comment_escaped;
+    gint scale_factor;
 
     /* get the cursor paths */
 #if XCURSOR_LIB_MAJOR == 1 && XCURSOR_LIB_MINOR < 1
@@ -449,14 +465,17 @@ mouse_settings_themes_populate_store (GtkBuilder *builder)
     /* get the active theme */
     active_theme = xfconf_channel_get_string (xsettings_channel, "/Gtk/CursorThemeName", "default");
 
+    treeview = gtk_builder_get_object (builder, "theme-treeview");
+    scale_factor = gtk_widget_get_scale_factor (GTK_WIDGET (treeview));
+
     /* create the store */
-    store = gtk_list_store_new (N_THEME_COLUMNS, GDK_TYPE_PIXBUF, G_TYPE_STRING,
+    store = gtk_list_store_new (N_THEME_COLUMNS, CAIRO_GOBJECT_TYPE_SURFACE, G_TYPE_STRING,
                                 G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING);
 
     /* insert default */
     gtk_list_store_insert_with_values (store, &iter, position++,
                                        COLUMN_THEME_NAME, "default",
-                                       COLUMN_THEME_DISPLAY_NAME, _("Default"), -1);
+                                       COLUMN_THEME_DISPLAY_NAME, _( "Default"), -1);
 
     /* store the default path, so we always select a theme */
     active_path = gtk_tree_model_get_path (GTK_TREE_MODEL (store), &iter);
@@ -492,15 +511,19 @@ mouse_settings_themes_populate_store (GtkBuilder *builder)
                     /* check if it looks like a cursor theme */
                     if (g_file_test (filename, G_FILE_TEST_IS_DIR))
                     {
-                        /* try to load a pixbuf */
-                        pixbuf = mouse_settings_themes_preview_icon (filename);
+                        cairo_surface_t *surface = mouse_settings_themes_preview_icon (filename, scale_factor);
 
                         /* insert in the store */
                         gtk_list_store_insert_with_values (store, &iter, position++,
-                                                           COLUMN_THEME_PIXBUF, pixbuf,
+                                                           COLUMN_THEME_PIXBUF, surface,
                                                            COLUMN_THEME_NAME, theme,
                                                            COLUMN_THEME_DISPLAY_NAME, theme,
                                                            COLUMN_THEME_PATH, filename, -1);
+
+                        if (G_LIKELY (surface != NULL))
+                        {
+                            cairo_surface_destroy (surface);
+                        }
 
                         /* check if this is the active theme, set the path */
                         if (strcmp (active_theme, theme) == 0)
@@ -508,10 +531,6 @@ mouse_settings_themes_populate_store (GtkBuilder *builder)
                             gtk_tree_path_free (active_path);
                             active_path = gtk_tree_model_get_path (GTK_TREE_MODEL (store), &iter);
                         }
-
-                        /* release pixbuf */
-                        if (G_LIKELY (pixbuf))
-                            g_object_unref (G_OBJECT (pixbuf));
 
                         /* check for a index.theme file for additional information */
                         index_file = g_build_filename (path, theme, "index.theme", NULL);
@@ -572,13 +591,12 @@ mouse_settings_themes_populate_store (GtkBuilder *builder)
     g_free (active_theme);
 
     /* set the treeview store */
-    treeview = gtk_builder_get_object (builder, "theme-treeview");
     gtk_tree_view_set_model (GTK_TREE_VIEW (treeview), GTK_TREE_MODEL (store));
     gtk_tree_view_set_tooltip_column (GTK_TREE_VIEW (treeview), COLUMN_THEME_COMMENT);
 
     /* setup the columns */
     renderer = gtk_cell_renderer_pixbuf_new ();
-    column = gtk_tree_view_column_new_with_attributes ("", renderer, "pixbuf", COLUMN_THEME_PIXBUF, NULL);
+    column = gtk_tree_view_column_new_with_attributes ("", renderer, "surface", COLUMN_THEME_PIXBUF, NULL);
     gtk_tree_view_append_column (GTK_TREE_VIEW (treeview), column);
 
     renderer = gtk_cell_renderer_text_new ();
@@ -610,18 +628,18 @@ mouse_settings_themes_populate_store (GtkBuilder *builder)
 #ifdef HAVE_LIBINPUT
 /* FIXME: Completely overkill here and better suited in some common file */
 static gboolean
-mouse_settings_get_device_prop (Display     *xdisplay,
-                                XDevice     *device,
+mouse_settings_get_device_prop (Display *xdisplay,
+                                XDevice *device,
                                 const gchar *prop_name,
-                                Atom         type,
-                                guint        n_items,
-                                propdata_t  *retval)
+                                Atom type,
+                                guint n_items,
+                                propdata_t *retval)
 {
-    Atom     prop, float_type, type_ret;
-    gulong   n_items_ret, bytes_after;
-    gint     rc, format, size;
-    guint    i;
-    guchar  *data, *ptr;
+    Atom prop, float_type, type_ret;
+    gulong n_items_ret, bytes_after;
+    gint rc, format, size;
+    guint i;
+    guchar *data, *ptr;
     gboolean success;
 
     prop = XInternAtom (xdisplay, prop_name, False);
@@ -635,7 +653,7 @@ mouse_settings_get_device_prop (Display     *xdisplay,
     if (rc == Success && type_ret == type && n_items_ret >= n_items)
     {
         success = TRUE;
-        switch(format)
+        switch (format)
         {
             case 8:
                 size = sizeof (gchar);
@@ -658,13 +676,13 @@ mouse_settings_get_device_prop (Display     *xdisplay,
                     switch (format)
                     {
                         case 8:
-                            retval[i].c = *((gchar*) ptr);
+                            retval[i].c = *((gchar *) ptr);
                             break;
                         case 16:
-                            retval[i].i16 = *((gint16 *) ptr);
+                            retval[i].i16 = *((gint16 *) (gpointer) ptr);
                             break;
                         case 32:
-                            retval[i].i32 = *((gint32 *) ptr);
+                            retval[i].i32 = *((gint32 *) (gpointer) ptr);
                             break;
                     }
                     break;
@@ -672,23 +690,23 @@ mouse_settings_get_device_prop (Display     *xdisplay,
                     switch (format)
                     {
                         case 8:
-                            retval[i].uc = *((guchar*) ptr);
+                            retval[i].uc = *((guchar *) ptr);
                             break;
                         case 16:
-                            retval[i].u16 = *((guint16 *) ptr);
+                            retval[i].u16 = *((guint16 *) (gpointer) ptr);
                             break;
                         case 32:
-                            retval[i].u32 = *((guint32 *) ptr);
+                            retval[i].u32 = *((guint32 *) (gpointer) ptr);
                             break;
                     }
                     break;
                 case XA_ATOM:
-                    retval[i].a = *((Atom *) ptr);
+                    retval[i].a = *((Atom *) (gpointer) ptr);
                     break;
                 default:
                     if (type_ret == float_type)
                     {
-                        retval[i].f = *((float*) ptr);
+                        retval[i].f = *((float *) (gpointer) ptr);
                     }
                     else
                     {
@@ -712,7 +730,7 @@ mouse_settings_get_libinput_accel (Display *xdisplay,
                                    XDevice *device,
                                    gdouble *val)
 {
-    propdata_t pdata[1];
+    propdata_t pdata[1] = { 0 };
     Atom float_type;
 
     float_type = XInternAtom (xdisplay, "FLOAT", False);
@@ -730,16 +748,73 @@ mouse_settings_get_libinput_accel (Display *xdisplay,
 
 
 static gboolean
-mouse_settings_get_libinput_boolean (Display     *xdisplay,
-                                     XDevice     *device,
+mouse_settings_get_libinput_boolean (Display *xdisplay,
+                                     XDevice *device,
                                      const gchar *prop_name,
-                                     gboolean    *val)
+                                     gboolean *val)
 {
-    propdata_t pdata[1];
+    propdata_t pdata[1] = { 0 };
 
     if (mouse_settings_get_device_prop (xdisplay, device, prop_name, XA_INTEGER, 1, &pdata[0]))
     {
         *val = (gboolean) (pdata[0].c);
+
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+
+
+static gboolean
+mouse_settings_get_libinput_click_method (Display *xdisplay,
+                                          XDevice *device,
+                                          const gchar *prop_name,
+                                          LibinputClickMethod *click_method)
+{
+    propdata_t pdata[2] = { 0 };
+
+    if (mouse_settings_get_device_prop (xdisplay, device, prop_name, XA_INTEGER, 2, &pdata[0]))
+    {
+        *click_method = LIBINPUT_CLICK_METHOD_NONE;
+        if (pdata[0].c)
+            *click_method |= LIBINPUT_CLICK_METHOD_BUTTON_AREAS;
+        if (pdata[1].c)
+            *click_method |= LIBINPUT_CLICK_METHOD_CLICK_FINGER;
+
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+
+
+static gboolean
+mouse_settings_get_libinput_accel_profile (Display *xdisplay,
+                                           XDevice *device,
+                                           const gchar *prop_name,
+                                           LibinputAccelProfile *accel_profile)
+{
+    propdata_t pdata[3] = { 0 };
+    gboolean ok = FALSE;
+
+    ok = mouse_settings_get_device_prop (xdisplay, device, prop_name, XA_INTEGER, 3, &pdata[0]);
+    if (ok)
+        libinput_supports_custom_accel_profile = TRUE;
+    else if (!libinput_supports_custom_accel_profile)
+        ok = mouse_settings_get_device_prop (xdisplay, device, prop_name, XA_INTEGER, 2, &pdata[0]);
+
+    if (ok)
+    {
+        *accel_profile = LIBINPUT_ACCEL_PROFILE_NONE;
+        if (pdata[0].c)
+            *accel_profile |= LIBINPUT_ACCEL_PROFILE_ADAPTIVE;
+        if (pdata[1].c)
+            *accel_profile |= LIBINPUT_ACCEL_PROFILE_FLAT;
+        if (pdata[2].c)
+            *accel_profile |= LIBINPUT_ACCEL_PROFILE_CUSTOM;
 
         return TRUE;
     }
@@ -753,19 +828,19 @@ mouse_settings_get_libinput_boolean (Display     *xdisplay,
 #ifdef DEVICE_PROPERTIES
 static gint
 mouse_settings_device_get_int_property (XDevice *device,
-                                        Atom     prop,
-                                        guint    offset,
-                                        gint    *horiz)
+                                        Atom prop,
+                                        guint offset,
+                                        gint *horiz)
 {
-    Atom     type;
-    gint     format;
-    gulong   n_items, bytes_after;
-    guchar  *data;
-    gint     val = -1;
-    gint     res;
+    Atom type;
+    gint format;
+    gulong n_items, bytes_after;
+    guchar *data;
+    gint val = -1;
+    gint res;
 
     gdk_x11_display_error_trap_push (gdk_display_get_default ());
-    res = XGetDeviceProperty (GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+    res = XGetDeviceProperty (GDK_DISPLAY_XDISPLAY (gdk_display_get_default ()),
                               device, prop, 0, 1000, False,
                               AnyPropertyType, &type, &format,
                               &n_items, &bytes_after, &data);
@@ -790,14 +865,14 @@ mouse_settings_device_get_int_property (XDevice *device,
 
 
 static gboolean
-mouse_settings_device_get_selected (GtkBuilder  *builder,
-                                    XDevice    **device,
-                                    gchar      **xfconf_name)
+mouse_settings_device_get_selected (GtkBuilder *builder,
+                                    XDevice **device,
+                                    gchar **xfconf_name)
 {
-    GObject      *combobox;
-    GtkTreeIter   iter;
-    gboolean      found = FALSE;
-    gulong        xid;
+    GObject *combobox;
+    GtkTreeIter iter;
+    gboolean found = FALSE;
+    gulong xid;
     GtkTreeModel *model;
 
     /* get the selected item */
@@ -816,7 +891,7 @@ mouse_settings_device_get_selected (GtkBuilder  *builder,
         {
             /* open the device */
             gdk_x11_display_error_trap_push (gdk_display_get_default ());
-            *device = XOpenDevice (GDK_DISPLAY_XDISPLAY(gdk_display_get_default()), xid);
+            *device = XOpenDevice (GDK_DISPLAY_XDISPLAY (gdk_display_get_default ()), xid);
             if (gdk_x11_display_error_trap_pop (gdk_display_get_default ()) != 0 || *device == NULL)
             {
                 g_critical ("Unable to open device %ld", xid);
@@ -834,14 +909,14 @@ mouse_settings_device_get_selected (GtkBuilder  *builder,
 #ifdef DEVICE_PROPERTIES
 static void
 mouse_settings_wacom_set_rotation (GtkComboBox *combobox,
-                                   GtkBuilder  *builder)
+                                   GtkBuilder *builder)
 {
-    XDevice      *device;
-    GtkTreeIter   iter;
+    XDevice *device;
+    GtkTreeIter iter;
     GtkTreeModel *model;
-    gint          rotation = 0;
-    gchar        *name = NULL;
-    gchar        *prop;
+    gint rotation = 0;
+    gchar *name = NULL;
+    gchar *prop;
 
     if (locked > 0)
         return;
@@ -858,7 +933,7 @@ mouse_settings_wacom_set_rotation (GtkComboBox *combobox,
             g_free (prop);
         }
 
-        XCloseDevice (GDK_DISPLAY_XDISPLAY(gdk_display_get_default()), device);
+        XCloseDevice (GDK_DISPLAY_XDISPLAY (gdk_display_get_default ()), device);
     }
 
     g_free (name);
@@ -870,15 +945,15 @@ mouse_settings_wacom_set_rotation (GtkComboBox *combobox,
 #ifdef DEVICE_PROPERTIES
 static void
 mouse_settings_wacom_set_mode (GtkComboBox *combobox,
-                               GtkBuilder  *builder)
+                               GtkBuilder *builder)
 {
-    XDevice      *device;
-    Display      *xdisplay = GDK_DISPLAY_XDISPLAY(gdk_display_get_default());
-    GtkTreeIter   iter;
+    XDevice *device;
+    Display *xdisplay = GDK_DISPLAY_XDISPLAY (gdk_display_get_default ());
+    GtkTreeIter iter;
     GtkTreeModel *model;
-    gchar        *mode = NULL;
-    gchar        *name = NULL;
-    gchar        *prop;
+    gchar *mode = NULL;
+    gchar *name = NULL;
+    gchar *prop;
 
     if (locked > 0)
         return;
@@ -906,24 +981,24 @@ mouse_settings_wacom_set_mode (GtkComboBox *combobox,
 
 
 
-#if defined(DEVICE_PROPERTIES) || defined (HAVE_LIBINPUT)
+#if defined(DEVICE_PROPERTIES) || defined(HAVE_LIBINPUT)
 static void
 mouse_settings_synaptics_set_tap_to_click (GtkBuilder *builder)
 {
-    Display   *xdisplay = GDK_DISPLAY_XDISPLAY(gdk_display_get_default());
-    XDevice   *device;
-    gchar     *name = NULL;
-    Atom       tap_ation_prop;
-    Atom       type;
-    gint       format;
-    gulong     n, n_items, bytes_after;
-    guchar    *data;
-    gboolean   tap_to_click;
+    Display *xdisplay = GDK_DISPLAY_XDISPLAY (gdk_display_get_default ());
+    XDevice *device;
+    gchar *name = NULL;
+    Atom tap_ation_prop;
+    Atom type;
+    gint format;
+    gulong n, n_items, bytes_after;
+    guchar *data;
+    gboolean tap_to_click;
     GPtrArray *array;
-    gint       res;
-    GObject   *object;
-    gchar     *prop;
-    GValue    *val;
+    gint res;
+    GObject *object;
+    gchar *prop;
+    GValue *val;
 
     if (mouse_settings_device_get_selected (builder, &device, &name))
     {
@@ -942,7 +1017,6 @@ mouse_settings_synaptics_set_tap_to_click (GtkBuilder *builder)
                 && format == 8
                 && n_items >= 7)
             {
-
                 /* format: RT, RB, LT, LB, F1, F2, F3 */
                 data[4] = tap_to_click ? 1 : 0;
                 data[5] = tap_to_click ? 3 : 0;
@@ -985,9 +1059,9 @@ mouse_settings_synaptics_set_tap_to_click (GtkBuilder *builder)
 static void
 mouse_settings_synaptics_hscroll_sensitive (GtkBuilder *builder)
 {
-    gint      active;
-    gboolean  sensitive = FALSE;
-    GObject  *object;
+    gint active;
+    gboolean sensitive = FALSE;
+    GObject *object;
 
     /* Values for active:
      * -1 no selection
@@ -1009,22 +1083,151 @@ mouse_settings_synaptics_hscroll_sensitive (GtkBuilder *builder)
 
 
 
+#ifdef HAVE_LIBINPUT
+static void
+mouse_settings_libinput_toggled (GObject *object,
+                                 GtkBuilder *builder,
+                                 const char *libinput_prop)
+{
+    gchar *name = NULL, *prop;
+
+    if (mouse_settings_device_get_selected (builder, NULL, &name))
+    {
+        prop = g_strconcat ("/", name, "/Properties/", libinput_prop, NULL);
+        g_strdelimit (prop, " ", '_');
+        xfconf_channel_set_int (pointers_channel, prop,
+                                gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (object)));
+        g_free (prop);
+    }
+
+    g_free (name);
+}
+
+
+
+static void
+mouse_settings_libinput_hires_scrolling_toggled (GObject *object,
+                                                 GtkBuilder *builder)
+{
+    mouse_settings_libinput_toggled (object, builder, LIBINPUT_PROP_HIRES_WHEEL_SCROLL_ENABLED);
+}
+
+
+
+static void
+mouse_settings_libinput_disable_touchpad_while_typing_toggled (GObject *object,
+                                                               GtkBuilder *builder)
+{
+    mouse_settings_libinput_toggled (object, builder, LIBINPUT_PROP_DISABLE_WHILE_TYPING);
+}
+
+
+
+static void
+mouse_settings_libinput_click_method_changed (GObject *object,
+                                              GtkBuilder *builder)
+{
+    gchar *name = NULL, *prop;
+    gint combo_box_val;
+    gint button_areas = 0;
+    gint click_finger = 0;
+
+    if (mouse_settings_device_get_selected (builder, NULL, &name))
+    {
+        prop = g_strconcat ("/", name, "/Properties/" LIBINPUT_PROP_CLICK_METHOD_ENABLED, NULL);
+        g_strdelimit (prop, " ", '_');
+
+        /* Possible values:
+         * 0 - off
+         * 1 - button areas
+         * 2 - click finger
+         */
+        combo_box_val = gtk_combo_box_get_active (GTK_COMBO_BOX (object));
+
+        /* Possible arrays:
+         * [0, 0] - off
+         * [1, 0] - button areas
+         * [0, 1] - click finger
+         */
+        if (combo_box_val == 1)
+            button_areas = 1;
+        else if (combo_box_val == 2)
+            click_finger = 1;
+
+        xfconf_channel_set_array (pointers_channel, prop,
+                                  G_TYPE_INT, &button_areas, G_TYPE_INT, &click_finger, G_TYPE_INVALID);
+
+        g_free (prop);
+    }
+
+    g_free (name);
+}
+
+
+
+static void
+mouse_settings_libinput_accel_profile_changed (GObject *object,
+                                               GtkBuilder *builder)
+{
+    gchar *name = NULL, *prop;
+    gboolean toggle_button_value;
+    gint adaptive = 0;
+    gint flat = 0;
+    gint custom = 0;
+
+    if (mouse_settings_device_get_selected (builder, NULL, &name))
+    {
+        prop = g_strconcat ("/", name, "/Properties/" LIBINPUT_PROP_ACCEL_PROFILE_ENABLED, NULL);
+        g_strdelimit (prop, " ", '_');
+
+        toggle_button_value = gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (object));
+
+        /* Possible arrays:
+         * [1, 0, 0] - adaptive
+         * [0, 1, 0] - flat
+         * [0, 0, 1] - custom (unused)
+         */
+        if (toggle_button_value)
+            adaptive = 1;
+        else
+            flat = 1;
+
+        if (libinput_supports_custom_accel_profile)
+        {
+            xfconf_channel_set_array (pointers_channel, prop,
+                                      G_TYPE_INT, &adaptive, G_TYPE_INT, &flat, G_TYPE_INT, &custom, G_TYPE_INVALID);
+        }
+        else
+        {
+            xfconf_channel_set_array (pointers_channel, prop,
+                                      G_TYPE_INT, &adaptive, G_TYPE_INT, &flat, G_TYPE_INVALID);
+        }
+
+        g_free (prop);
+    }
+
+    g_free (name);
+}
+#endif
+
+
+
 #if defined(DEVICE_PROPERTIES) || defined(HAVE_LIBINPUT)
 static void
 mouse_settings_synaptics_set_scrolling (GtkComboBox *combobox,
-                                        GtkBuilder  *builder)
+                                        GtkBuilder *builder)
 {
-    gint      edge_scroll[3] = { 0, 0, 0 };
-    gint      two_scroll[2] = { 0, 0 };
-    gint      circ_scroll = 0;
-    gint      circ_trigger = 0;
+    gint edge_scroll[3] = { 0, 0, 0 };
+    gint two_scroll[2] = { 0, 0 };
+    gint circ_scroll = 0;
+    gint circ_trigger = 0;
 #ifdef HAVE_LIBINPUT
-    gint      button_scroll = 0;
+    gint button_scroll = 0;
 #endif /* HAVE_LIBINPUT */
-    GObject  *object;
-    gboolean  horizontal = FALSE;
-    gint      active;
-    gchar    *name = NULL, *prop;
+    GObject *object;
+    gboolean horizontal = FALSE;
+    gint active;
+    gchar *name = NULL, *prop;
 
     if (locked > 0)
         return;
@@ -1110,7 +1313,6 @@ mouse_settings_synaptics_set_scrolling (GtkComboBox *combobox,
                                   G_TYPE_INVALID);
         g_free (prop);
 #endif /* HAVE_LIBINPUT */
-
     }
 
     g_free (name);
@@ -1121,10 +1323,10 @@ mouse_settings_synaptics_set_scrolling (GtkComboBox *combobox,
 
 #ifdef DEVICE_PROPERTIES
 static void
-mouse_settings_synaptics_set_scroll_horiz (GtkWidget  *widget,
+mouse_settings_synaptics_set_scroll_horiz (GtkWidget *widget,
                                            GtkBuilder *builder)
 {
-    GObject  *object;
+    GObject *object;
 
     if (locked > 0)
         return;
@@ -1137,16 +1339,16 @@ mouse_settings_synaptics_set_scroll_horiz (GtkWidget  *widget,
 
 
 
-#if defined(DEVICE_PROPERTIES) || defined (HAVE_LIBINPUT)
+#if defined(DEVICE_PROPERTIES) || defined(HAVE_LIBINPUT)
 static void
-mouse_settings_device_set_enabled (GtkSwitch  *widget,
+mouse_settings_device_set_enabled (GtkSwitch *widget,
                                    GParamSpec *pspec,
                                    GtkBuilder *builder)
 {
-    gchar    *name = NULL;
-    gchar    *prop;
-    gboolean  enabled;
-    GObject  *object;
+    gchar *name = NULL;
+    gchar *prop;
+    gboolean enabled;
+    GObject *object;
 
     enabled = gtk_switch_get_active (widget);
     object = gtk_builder_get_object (builder, "device-notebook");
@@ -1171,55 +1373,68 @@ mouse_settings_device_set_enabled (GtkSwitch  *widget,
 static void
 mouse_settings_device_selection_changed (GtkBuilder *builder)
 {
-    gint               nbuttons = 0;
-    Display           *xdisplay = GDK_DISPLAY_XDISPLAY(gdk_display_get_default());
-    XDevice           *device;
-    XDeviceInfo       *device_info;
-    XFeedbackState    *states, *pt;
-    XAnyClassPtr       any;
-    gint               nstates;
+    gint nbuttons = 0;
+    Display *xdisplay = GDK_DISPLAY_XDISPLAY (gdk_display_get_default ());
+    XDevice *device;
+    XDeviceInfo *device_info;
+    XFeedbackState *states, *pt;
+    XAnyClassPtr any;
+    gint nstates;
     XPtrFeedbackState *state;
-    gint               i, n;
-    guchar            *buttonmap;
-    gint               id_1 = 0, id_3 = 0;
-    gint               id_4 = 0, id_5 = 0;
-    gdouble            acceleration = -1.00;
-    gint               threshold = -1;
-    GObject           *object;
-    gint               ndevices;
-    gboolean           is_synaptics = FALSE;
-    gboolean           is_wacom = FALSE;
-    gboolean           left_handed = FALSE;
-    gboolean           reverse_scrolling = FALSE;
+    gint i, n;
+    guchar *buttonmap;
+    gint id_1 = 0, id_3 = 0;
+    gint id_4 = 0, id_5 = 0; // Vertical scroll pointer
+    gint id_6 = 0, id_7 = 0; // Horizontal scroll pointer
+    gdouble acceleration = -1.00;
+    gint threshold = -1;
+    GObject *object;
+    gint ndevices;
+    gboolean is_synaptics = FALSE;
+    gboolean is_wacom = FALSE;
+    gboolean left_handed = FALSE;
+    gboolean reverse_scrolling = FALSE;
+    gboolean scroll_wheel_available = FALSE;
 #ifdef HAVE_LIBINPUT
-    gboolean           is_libinput = FALSE;
+    gboolean has_hires_scrolling = FALSE;
+    gboolean hires_scrolling = FALSE;
+    gboolean libinput_has_accel_profile = FALSE;
+    LibinputAccelProfile libinput_accel_profile_available = LIBINPUT_ACCEL_PROFILE_NONE;
+    LibinputAccelProfile libinput_accel_profile = LIBINPUT_ACCEL_PROFILE_NONE;
+    gboolean is_libinput = FALSE;
 #endif /* HAVE_LIBINPUT */
-#if defined(DEVICE_PROPERTIES) || defined (HAVE_LIBINPUT)
+#if defined(DEVICE_PROPERTIES) || defined(HAVE_LIBINPUT)
 #ifdef HAVE_LIBINPUT
-    Atom               libinput_tap_prop;
-    Atom               libinput_scroll_methods_prop;
+    Atom libinput_disable_while_typing_prop;
+    Atom libinput_tap_prop;
+    Atom libinput_scroll_methods_prop;
+    Atom libinput_click_method_prop;
+    gint libinput_disable_while_typing = -1;
+    gboolean libinput_has_click_method = FALSE;
+    LibinputClickMethod libinput_click_methods_available = LIBINPUT_CLICK_METHOD_NONE;
+    LibinputClickMethod libinput_click_method = LIBINPUT_CLICK_METHOD_NONE;
 #endif /* HAVE_LIBINPUT */
-    Atom               synaptics_prop;
-    Atom               wacom_prop;
-    Atom               synaptics_tap_prop;
-    Atom               synaptics_edge_scroll_prop;
-    Atom               synaptics_two_scroll_prop;
-    Atom               synaptics_circ_scroll_prop;
-    Atom               device_enabled_prop;
-    Atom               wacom_rotation_prop;
-    gint               is_enabled = -1;
-    gint               synaptics_tap_to_click = -1;
-    gint               synaptics_edge_scroll = -1;
-    gint               synaptics_edge_hscroll = -1;
-    gint               synaptics_two_scroll = -1;
-    gint               synaptics_two_hscroll = -1;
-    gint               synaptics_circ_scroll = -1;
-    gint               synaptics_scroll_mode = 0;
-    GtkTreeIter        iter;
-    gint               wacom_rotation = -1;
-    Atom              *props;
-    gint               nprops;
-    gint               wacom_mode = -1;
+    Atom synaptics_prop;
+    Atom wacom_prop;
+    Atom synaptics_tap_prop;
+    Atom synaptics_edge_scroll_prop;
+    Atom synaptics_two_scroll_prop;
+    Atom synaptics_circ_scroll_prop;
+    Atom device_enabled_prop;
+    Atom wacom_rotation_prop;
+    gint is_enabled = -1;
+    gint synaptics_tap_to_click = -1;
+    gint synaptics_edge_scroll = -1;
+    gint synaptics_edge_hscroll = -1;
+    gint synaptics_two_scroll = -1;
+    gint synaptics_two_hscroll = -1;
+    gint synaptics_circ_scroll = -1;
+    gint synaptics_scroll_mode = 0;
+    GtkTreeIter iter;
+    gint wacom_rotation = -1;
+    Atom *props;
+    gint nprops;
+    gint wacom_mode = -1;
 #endif /* DEVICE_PROPERTIES || HAVE_LIBINPUT */
 
     /* lock the dialog */
@@ -1248,7 +1463,7 @@ mouse_settings_device_selection_changed (GtkBuilder *builder)
                         wacom_mode = ((XValuatorInfoPtr) any)->mode == Absolute ? 0 : 1;
 #endif
 
-                    any = (XAnyClassPtr) ((gchar *) any + any->length);
+                    any = (XAnyClassPtr) (gpointer) ((gchar *) any + any->length);
                 }
 
                 break;
@@ -1259,6 +1474,15 @@ mouse_settings_device_selection_changed (GtkBuilder *builder)
 #ifdef HAVE_LIBINPUT
         is_libinput = mouse_settings_get_libinput_boolean (xdisplay, device, LIBINPUT_PROP_LEFT_HANDED, &left_handed);
         mouse_settings_get_libinput_boolean (xdisplay, device, LIBINPUT_PROP_NATURAL_SCROLL, &reverse_scrolling);
+        has_hires_scrolling = mouse_settings_get_libinput_boolean (xdisplay, device, LIBINPUT_PROP_HIRES_WHEEL_SCROLL_ENABLED, &hires_scrolling);
+        if (mouse_settings_get_libinput_accel_profile (xdisplay, device,
+                                                       LIBINPUT_PROP_ACCEL_PROFILES_AVAILABLE,
+                                                       &libinput_accel_profile_available))
+        {
+            libinput_has_accel_profile = mouse_settings_get_libinput_accel_profile (xdisplay, device,
+                                                                                    LIBINPUT_PROP_ACCEL_PROFILE_ENABLED,
+                                                                                    &libinput_accel_profile);
+        }
         if (!is_libinput)
 #endif /* HAVE_LIBINPUT */
         {
@@ -1282,10 +1506,14 @@ mouse_settings_device_selection_changed (GtkBuilder *builder)
                         id_4 = i;
                     else if (buttonmap[i] == 5)
                         id_5 = i;
+                    else if (buttonmap[i] == 6)
+                        id_6 = i;
+                    else if (buttonmap[i] == 7)
+                        id_7 = i;
                 }
                 g_free (buttonmap);
                 left_handed = (id_1 > id_3);
-                reverse_scrolling = !!(id_5 < id_4);
+                reverse_scrolling = (id_5 < id_4) && (id_7 < id_6);
             }
             else
             {
@@ -1301,7 +1529,7 @@ mouse_settings_device_selection_changed (GtkBuilder *builder)
             states = XGetFeedbackControl (xdisplay, device, &nstates);
             if (gdk_x11_display_error_trap_pop (gdk_display_get_default ()) != 0 || states == NULL)
             {
-                 g_critical ("Failed to get feedback states");
+                g_critical ("Failed to get feedback states");
             }
             else
             {
@@ -1317,17 +1545,19 @@ mouse_settings_device_selection_changed (GtkBuilder *builder)
                     }
 
                     /* advance the offset */
-                    pt = (XFeedbackState *) ((gchar *) pt + pt->length);
+                    pt = (XFeedbackState *) (gpointer) ((gchar *) pt + pt->length);
                 }
 
                 XFreeFeedbackList (states);
             }
         }
-#if defined(DEVICE_PROPERTIES) || defined (HAVE_LIBINPUT)
+#if defined(DEVICE_PROPERTIES) || defined(HAVE_LIBINPUT)
 #ifdef HAVE_LIBINPUT
         /* lininput properties */
+        libinput_disable_while_typing_prop = XInternAtom (xdisplay, LIBINPUT_PROP_DISABLE_WHILE_TYPING, True);
         libinput_tap_prop = XInternAtom (xdisplay, LIBINPUT_PROP_TAP, True);
         libinput_scroll_methods_prop = XInternAtom (xdisplay, LIBINPUT_PROP_SCROLL_METHOD_ENABLED, True);
+        libinput_click_method_prop = XInternAtom (xdisplay, LIBINPUT_PROP_CLICK_METHOD_ENABLED, True);
 #endif /* HAVE_LIBINPUT */
         /* wacom and synaptics specific properties */
         device_enabled_prop = XInternAtom (xdisplay, "Device Enabled", True);
@@ -1363,6 +1593,11 @@ mouse_settings_device_selection_changed (GtkBuilder *builder)
                 else if (props[i] == wacom_rotation_prop)
                     wacom_rotation = mouse_settings_device_get_int_property (device, props[i], 0, NULL);
 #ifdef HAVE_LIBINPUT
+                else if (props[i] == libinput_disable_while_typing_prop)
+                {
+                    is_synaptics = TRUE;
+                    mouse_settings_get_libinput_boolean (xdisplay, device, LIBINPUT_PROP_DISABLE_WHILE_TYPING, &libinput_disable_while_typing);
+                }
                 else if (props[i] == libinput_tap_prop)
                 {
                     is_synaptics = TRUE;
@@ -1370,7 +1605,7 @@ mouse_settings_device_selection_changed (GtkBuilder *builder)
                 }
                 else if (props[i] == libinput_scroll_methods_prop)
                 {
-                    propdata_t pdata[3];
+                    propdata_t pdata[3] = { 0 };
                     gboolean success;
 
                     success = mouse_settings_get_device_prop (xdisplay,
@@ -1396,6 +1631,17 @@ mouse_settings_device_selection_changed (GtkBuilder *builder)
                             synaptics_edge_scroll = -1;
                     }
                 }
+                else if (props[i] == libinput_click_method_prop)
+                {
+                    if (mouse_settings_get_libinput_click_method (xdisplay, device,
+                                                                  LIBINPUT_PROP_CLICK_METHODS_AVAILABLE,
+                                                                  &libinput_click_methods_available))
+                    {
+                        libinput_has_click_method = mouse_settings_get_libinput_click_method (xdisplay, device,
+                                                                                              LIBINPUT_PROP_CLICK_METHOD_ENABLED,
+                                                                                              &libinput_click_method);
+                    }
+                }
 #endif /* HAVE_LIBINPUT */
             }
 
@@ -1407,13 +1653,44 @@ mouse_settings_device_selection_changed (GtkBuilder *builder)
         XCloseDevice (xdisplay, device);
     }
 
+    scroll_wheel_available = nbuttons >= 5;
+
     /* update button order */
     object = gtk_builder_get_object (builder, left_handed ? "device-left-handed" : "device-right-handed");
     gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (object), TRUE);
 
     object = gtk_builder_get_object (builder, "device-reverse-scrolling");
     gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (object), reverse_scrolling);
-    gtk_widget_set_sensitive (GTK_WIDGET (object), nbuttons >= 5);
+    gtk_widget_set_sensitive (GTK_WIDGET (object), scroll_wheel_available);
+
+    object = gtk_builder_get_object (builder, "libinput-hires-scrolling");
+#ifdef HAVE_LIBINPUT
+    /* don't show hires scrolling for touchpads, it's only for mouse wheels */
+    if (is_libinput && has_hires_scrolling && !is_synaptics)
+    {
+        gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (object), hires_scrolling);
+        gtk_widget_set_sensitive (GTK_WIDGET (object), scroll_wheel_available);
+        gtk_widget_set_visible (GTK_WIDGET (object), TRUE);
+    }
+    else
+#endif
+    {
+        gtk_widget_set_visible (GTK_WIDGET (object), FALSE);
+    }
+
+    object = gtk_builder_get_object (builder, "libinput-accel-profile");
+#ifdef HAVE_LIBINPUT
+    if (is_libinput && libinput_has_accel_profile)
+    {
+        gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (object), libinput_accel_profile == LIBINPUT_ACCEL_PROFILE_ADAPTIVE);
+        gtk_widget_set_sensitive (GTK_WIDGET (object), libinput_accel_profile_available & LIBINPUT_ACCEL_PROFILE_ADAPTIVE);
+        gtk_widget_set_visible (GTK_WIDGET (object), TRUE);
+    }
+    else
+#endif
+    {
+        gtk_widget_set_visible (GTK_WIDGET (object), FALSE);
+    }
 
     /* update acceleration scale */
     object = gtk_builder_get_object (builder, "device-acceleration-scale");
@@ -1447,7 +1724,7 @@ mouse_settings_device_selection_changed (GtkBuilder *builder)
     object = gtk_builder_get_object (builder, "synaptics-tab");
     gtk_widget_set_visible (GTK_WIDGET (object), is_synaptics);
 
-#if defined(DEVICE_PROPERTIES) || defined (HAVE_LIBINPUT)
+#if defined(DEVICE_PROPERTIES) || defined(HAVE_LIBINPUT)
     if (is_synaptics)
     {
         object = gtk_builder_get_object (builder, "synaptics-tap-to-click");
@@ -1493,6 +1770,39 @@ mouse_settings_device_selection_changed (GtkBuilder *builder)
         object = gtk_builder_get_object (builder, "synaptics-disable-while-type");
         gtk_widget_set_visible (GTK_WIDGET (object), !is_libinput);
 
+        object = gtk_builder_get_object (builder, "libinput-disable-while-type");
+        if (is_libinput)
+        {
+            gtk_widget_set_sensitive (GTK_WIDGET (object), libinput_disable_while_typing != -1);
+            gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (object), libinput_disable_while_typing > 0);
+        }
+        gtk_widget_set_visible (GTK_WIDGET (object), is_libinput);
+
+        object = gtk_builder_get_object (builder, "libinput-click-method-box");
+        if (is_libinput)
+        {
+            gtk_widget_set_sensitive (GTK_WIDGET (object), libinput_has_click_method);
+            if (libinput_click_method == LIBINPUT_CLICK_METHOD_BUTTON_AREAS)
+                gtk_combo_box_set_active (GTK_COMBO_BOX (object), 1);
+            else if (libinput_click_method == LIBINPUT_CLICK_METHOD_CLICK_FINGER)
+                gtk_combo_box_set_active (GTK_COMBO_BOX (object), 2);
+            else
+                gtk_combo_box_set_active (GTK_COMBO_BOX (object), 0);
+        }
+        gtk_widget_set_visible (GTK_WIDGET (object), is_libinput);
+        if (is_libinput)
+        {
+            object = gtk_builder_get_object (builder, "libinput-click-methods-store");
+            if (gtk_tree_model_iter_nth_child (GTK_TREE_MODEL (object), &iter, NULL, 1))
+                gtk_list_store_set (GTK_LIST_STORE (object), &iter, 1, libinput_click_methods_available & LIBINPUT_CLICK_METHOD_BUTTON_AREAS, -1);
+
+            if (gtk_tree_model_iter_nth_child (GTK_TREE_MODEL (object), &iter, NULL, 2))
+                gtk_list_store_set (GTK_LIST_STORE (object), &iter, 1, libinput_click_methods_available & LIBINPUT_CLICK_METHOD_CLICK_FINGER, -1);
+        }
+
+        object = gtk_builder_get_object (builder, "libinput-click-method-label");
+        gtk_widget_set_visible (GTK_WIDGET (object), is_libinput);
+
         object = gtk_builder_get_object (builder, "synaptics-disable-duration-box");
         gtk_widget_set_visible (GTK_WIDGET (object), !is_libinput);
 #endif /* HAVE_LIBINPUT */
@@ -1532,16 +1842,16 @@ mouse_settings_device_selection_changed (GtkBuilder *builder)
 static void
 mouse_settings_device_save (GtkBuilder *builder)
 {
-    GObject          *combobox;
-    GtkTreeModel     *model;
-    GtkTreeIter       iter;
-    gchar            *name;
-    GObject          *object;
-    gchar             property_name[512];
-    gboolean          righthanded;
-    gint              threshold;
-    gdouble           acceleration;
-    gboolean          reverse_scrolling;
+    GObject *combobox;
+    GtkTreeModel *model;
+    GtkTreeIter iter;
+    gchar *name;
+    GObject *object;
+    gchar property_name[512];
+    gboolean righthanded;
+    gint threshold;
+    gdouble acceleration;
+    gboolean reverse_scrolling;
 
     /* leave when locked */
     if (locked > 0)
@@ -1596,7 +1906,7 @@ mouse_settings_device_save (GtkBuilder *builder)
 static gchar *
 mouse_settings_device_xfconf_name (const gchar *name)
 {
-    GString     *string;
+    GString *string;
     const gchar *p;
 
     /* NOTE: this function exists in both the dialog and
@@ -1612,7 +1922,7 @@ mouse_settings_device_xfconf_name (const gchar *name)
             || (*p >= 'a' && *p <= 'z')
             || (*p >= '0' && *p <= '9')
             || *p == '_' || *p == '-')
-          string = g_string_append_c (string, *p);
+            string = g_string_append_c (string, *p);
         else if (*p == ' ')
             string = g_string_append_c (string, '_');
     }
@@ -1625,17 +1935,17 @@ mouse_settings_device_xfconf_name (const gchar *name)
 
 static void
 mouse_settings_device_populate_store (GtkBuilder *builder,
-                                      gboolean    create_store)
+                                      gboolean create_store)
 {
-    XDeviceInfo     *device_list, *device_info;
-    gint             ndevices;
-    gint             i;
-    GtkTreeIter      iter;
-    GtkListStore    *store;
-    GObject         *combobox;
+    XDeviceInfo *device_list, *device_info;
+    gint ndevices;
+    gint i;
+    GtkTreeIter iter;
+    GtkListStore *store;
+    GObject *combobox;
     GtkCellRenderer *renderer;
-    gchar           *xfconf_name;
-    gboolean         has_active_item = FALSE;
+    gchar *xfconf_name;
+    gboolean has_active_item = FALSE;
 
     /* lock */
     locked++;
@@ -1658,7 +1968,7 @@ mouse_settings_device_populate_store (GtkBuilder *builder,
                                         "text", COLUMN_DEVICE_NAME, NULL);
 
         g_signal_connect_swapped (G_OBJECT (combobox), "changed",
-            G_CALLBACK (mouse_settings_device_selection_changed), builder);
+                                  G_CALLBACK (mouse_settings_device_selection_changed), builder);
     }
     else
     {
@@ -1668,7 +1978,7 @@ mouse_settings_device_populate_store (GtkBuilder *builder,
 
     /* get all the registered devices */
     gdk_x11_display_error_trap_push (gdk_display_get_default ());
-    device_list = XListInputDevices (GDK_DISPLAY_XDISPLAY(gdk_display_get_default()), &ndevices);
+    device_list = XListInputDevices (GDK_DISPLAY_XDISPLAY (gdk_display_get_default ()), &ndevices);
     if (gdk_x11_display_error_trap_pop (gdk_display_get_default ()) != 0 || device_list == NULL)
     {
         g_message ("No devices found");
@@ -1710,7 +2020,6 @@ mouse_settings_device_populate_store (GtkBuilder *builder,
         }
 
         g_free (xfconf_name);
-
     }
 
     XFreeDeviceList (device_list);
@@ -1718,7 +2027,7 @@ mouse_settings_device_populate_store (GtkBuilder *builder,
     if (!has_active_item)
         gtk_combo_box_set_active (GTK_COMBO_BOX (combobox), 0);
 
-    bailout:
+bailout:
 
     /* unlock */
     locked--;
@@ -1730,7 +2039,7 @@ static gboolean
 mouse_settings_device_update_sliders (gpointer user_data)
 {
     GtkBuilder *builder = GTK_BUILDER (user_data);
-    GObject    *button;
+    GObject *button;
 
     /* update */
     mouse_settings_device_selection_changed (builder);
@@ -1754,13 +2063,13 @@ mouse_settings_device_list_changed_timeout_destroyed (gpointer user_data)
 
 
 static void
-mouse_settings_device_reset (GtkWidget  *button,
+mouse_settings_device_reset (GtkWidget *button,
                              GtkBuilder *builder)
 {
-    gchar        *name, *property_name;
+    gchar *name, *property_name;
     GtkTreeModel *model;
-    GtkTreeIter   iter;
-    GObject      *combobox;
+    GtkTreeIter iter;
+    GObject *combobox;
 
     /* leave when locked */
     if (locked > 0)
@@ -1804,10 +2113,10 @@ mouse_settings_device_reset (GtkWidget  *button,
 #ifdef DEVICE_HOTPLUGGING
 static GdkFilterReturn
 mouse_settings_event_filter (GdkXEvent *xevent,
-                             GdkEvent  *gdk_event,
-                             gpointer   user_data)
+                             GdkEvent *gdk_event,
+                             gpointer user_data)
 {
-    XEvent                     *event = xevent;
+    XEvent *event = xevent;
     XDevicePresenceNotifyEvent *dpn_event = xevent;
 
     /* update on device changes */
@@ -1824,8 +2133,8 @@ mouse_settings_event_filter (GdkXEvent *xevent,
 static void
 mouse_settings_create_event_filter (GtkBuilder *builder)
 {
-    Display     *xdisplay = GDK_DISPLAY_XDISPLAY(gdk_display_get_default());
-    XEventClass  event_class;
+    Display *xdisplay = GDK_DISPLAY_XDISPLAY (gdk_display_get_default ());
+    XEventClass event_class;
 
     /* monitor device change events */
     gdk_x11_display_error_trap_push (gdk_display_get_default ());
@@ -1846,7 +2155,7 @@ mouse_settings_create_event_filter (GtkBuilder *builder)
 
 static void
 mouse_settings_dialog_response (GtkWidget *dialog,
-                                gint       response_id)
+                                gint response_id)
 {
     if (response_id == GTK_RESPONSE_HELP)
         xfce_dialog_show_help_with_version (GTK_WINDOW (dialog), "xfce4-settings", "mouse",
@@ -1858,19 +2167,20 @@ mouse_settings_dialog_response (GtkWidget *dialog,
 
 
 gint
-main (gint argc, gchar **argv)
+main (gint argc,
+      gchar **argv)
 {
-    GObject           *dialog;
-    GtkWidget         *plug;
-    GObject           *plug_child;
-    GtkBuilder        *builder;
-    GError            *error = NULL;
-    GObject           *object;
+    GObject *dialog;
+    GtkWidget *plug;
+    GObject *plug_child;
+    GtkBuilder *builder;
+    GError *error = NULL;
+    GObject *object;
     XExtensionVersion *version = NULL;
 #ifdef DEVICE_PROPERTIES
-    gchar             *syndaemon;
-    GObject           *synaptics_disable_while_type;
-    GObject           *synaptics_disable_duration_table;
+    gchar *syndaemon;
+    GObject *synaptics_disable_while_type;
+    GObject *synaptics_disable_duration_table;
 #endif
 
     /* setup translation domain */
@@ -1901,12 +2211,18 @@ main (gint argc, gchar **argv)
     if (G_UNLIKELY (opt_version))
     {
         g_print ("%s %s (Xfce %s)\n\n", G_LOG_DOMAIN, PACKAGE_VERSION, xfce_version_string ());
-        g_print ("%s\n", "Copyright (c) 2004-2019");
+        g_print ("%s\n", "Copyright (c) 2004-2025");
         g_print ("\t%s\n\n", _("The Xfce development team. All rights reserved."));
         g_print (_("Please report bugs to <%s>."), PACKAGE_BUGREPORT);
         g_print ("\n");
 
         return EXIT_SUCCESS;
+    }
+
+    if (!GDK_IS_X11_DISPLAY (gdk_display_get_default ()))
+    {
+        g_warning ("Mouse settings are only available on X11");
+        return EXIT_FAILURE;
     }
 
     /* initialize xfconf */
@@ -1920,11 +2236,14 @@ main (gint argc, gchar **argv)
     }
 
     /* check for Xi */
-    version = XGetExtensionVersion (GDK_DISPLAY_XDISPLAY(gdk_display_get_default()), INAME);
+    version = XGetExtensionVersion (GDK_DISPLAY_XDISPLAY (gdk_display_get_default ()), INAME);
     if (version == NULL || ((long) version) == NoSuchExtension
         || !version->present)
     {
         g_critical ("XI is not present.");
+
+        if (version)
+            XFree (version);
         return EXIT_FAILURE;
     }
     else if (version->major_version < MIN_XI_VERS_MAJOR
@@ -1934,8 +2253,10 @@ main (gint argc, gchar **argv)
         g_critical ("Your XI is too old (%d.%d) version %d.%d is required.",
                     version->major_version, version->minor_version,
                     MIN_XI_VERS_MAJOR, MIN_XI_VERS_MINOR);
+        XFree (version);
         return EXIT_FAILURE;
     }
+    XFree (version);
 
     /* hook to make sure the libxfce4ui library is linked */
     if (xfce_titled_dialog_get_type () == 0)
@@ -1950,7 +2271,8 @@ main (gint argc, gchar **argv)
         /* load the Gtk+ user-interface file */
         builder = gtk_builder_new ();
         if (gtk_builder_add_from_string (builder, mouse_dialog_ui,
-                                         mouse_dialog_ui_length, &error) != 0)
+                                         mouse_dialog_ui_length, &error)
+            != 0)
         {
             /* lock */
             locked++;
@@ -1987,11 +2309,21 @@ main (gint argc, gchar **argv)
             g_signal_connect_swapped (G_OBJECT (object), "toggled",
                                       G_CALLBACK (mouse_settings_device_save), builder);
 
+#ifdef HAVE_LIBINPUT
+            object = gtk_builder_get_object (builder, "libinput-hires-scrolling");
+            g_signal_connect (G_OBJECT (object), "toggled",
+                              G_CALLBACK (mouse_settings_libinput_hires_scrolling_toggled), builder);
+
+            object = gtk_builder_get_object (builder, "libinput-accel-profile");
+            g_signal_connect (G_OBJECT (object), "toggled",
+                              G_CALLBACK (mouse_settings_libinput_accel_profile_changed), builder);
+#endif
+
             object = gtk_builder_get_object (builder, "device-reset-feedback");
             g_signal_connect (G_OBJECT (object), "clicked",
                               G_CALLBACK (mouse_settings_device_reset), builder);
 
-#if defined (DEVICE_PROPERTIES) || defined (HAVE_LIBINPUT)
+#if defined(DEVICE_PROPERTIES) || defined(HAVE_LIBINPUT)
             synaptics_disable_while_type = gtk_builder_get_object (builder, "synaptics-disable-while-type");
             syndaemon = g_find_program_in_path ("syndaemon");
             gtk_widget_set_sensitive (GTK_WIDGET (object), syndaemon != NULL);
@@ -2004,6 +2336,16 @@ main (gint argc, gchar **argv)
             g_object_bind_property (G_OBJECT (synaptics_disable_while_type), "active",
                                     G_OBJECT (synaptics_disable_duration_table), "sensitive",
                                     G_BINDING_SYNC_CREATE);
+
+#ifdef HAVE_LIBINPUT
+            object = gtk_builder_get_object (builder, "libinput-disable-while-type");
+            g_signal_connect (G_OBJECT (object), "toggled",
+                              G_CALLBACK (mouse_settings_libinput_disable_touchpad_while_typing_toggled), builder);
+
+            object = gtk_builder_get_object (builder, "libinput-click-method-box");
+            g_signal_connect (G_OBJECT (object), "changed",
+                              G_CALLBACK (mouse_settings_libinput_click_method_changed), builder);
+#endif
 
             object = gtk_builder_get_object (builder, "synaptics-disable-duration-scale");
             g_signal_connect (G_OBJECT (object), "format-value",
@@ -2051,7 +2393,7 @@ main (gint argc, gchar **argv)
             /* connect sliders in the gtk tab */
             object = gtk_builder_get_object (builder, "dnd-threshold");
             xfconf_g_property_bind (xsettings_channel, "/Net/DndDragThreshold",
-                                    G_TYPE_INT, G_OBJECT (object), "value");\
+                                    G_TYPE_INT, G_OBJECT (object), "value");
 
             object = gtk_builder_get_object (builder, "dnd-threshold-scale");
             g_signal_connect (G_OBJECT (object), "format-value",
@@ -2082,13 +2424,12 @@ main (gint argc, gchar **argv)
             {
                 /* get the dialog */
                 dialog = gtk_builder_get_object (builder, "mouse-dialog");
-                gtk_window_set_type_hint (GTK_WINDOW (dialog), GDK_WINDOW_TYPE_HINT_NORMAL);
 
                 /* unlock */
                 locked--;
 
                 g_signal_connect (dialog, "response",
-                    G_CALLBACK (mouse_settings_dialog_response), NULL);
+                                  G_CALLBACK (mouse_settings_dialog_response), NULL);
                 gtk_window_present (GTK_WINDOW (dialog));
 
                 /* To prevent the settings dialog to be saved in the session */

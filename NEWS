@@ -1,18 +1,400 @@
-4.16.2
+4.20.1 (2025-02-09)
 ======
+- Update copyright year
+- build: Add missing dep flags
+- scan-build: Fix core.uninitialized.Assign
+- build: Install missing helper opera-mailer.desktop
+- build: Make gio-unix mandatory
+- build: Simplify libxklavier version management
+- Bump xfconf min version
+- x11: displays: Delay RRScreenChangeNotify handling when DPMSModeOff
+- build: Fix -Wmaybe-uninitialized
+- xfsettingsd: Fix error handling in main()
+- xfsettingsd: Don't disable DPI setting by default
+- wayland: common: Add missing struct member initialization
+- displays: Always enable first output
+- Translation Updates:
+  Albanian, Basque, Catalan, Danish, Hungarian, Romanian, Russian,
+  Slovak, Spanish, Ukrainian
+
+4.20.0 (2024-12-15)
+======
+- xfsettingsd: Fix ushort and ulong types on FreeBSD
+- Translation Updates:
+  Finnish, Hebrew, Polish, Portuguese, Portuguese (Brazil)
+
+4.19.4 (2024-12-01)
+======
+- I18n: Update po/LINGUAS list
+- mime: Fix xfce_mime_helper_category_to_string leak
+- mime: Fix argument string leaks
+- reinstate sys/wait.h inclusion, needed for WEXITSTATUS at least on 
+OpenBSD
+- mime: Fix error message for missing helper definition
+- Translation Updates:
+  Albanian, Amharic, Azerbaijani, Bengali, Bulgarian, Chinese (China),
+  Chinese (Taiwan), Czech, Dutch, English (United Kingdom), Estonian,
+  French, Galician, Georgian, German, Italian, Japanese, Kazakh,
+  Latvian, Lithuanian, Norwegian Bokmål, Occitan (post 1500), Polish,
+  Portuguese, Portuguese (Brazil), Serbian, Spanish, Swedish, Tatar,
+  Telugu, Turkish, Urdu, Urdu (Pakistan)
+
+4.19.3 (2024-11-01)
+======
+- Added Keywords/Categories fields to .desktop files
+- display-settings: Fix InputRegion leak
+- x11: displays: Refactor screen_on_event()
+- x11: displays: Delay RRScreenChangeNotify handling
+- wayland: common: Properly initialize output modes
+- color-settings: Add missing translation
+- build: Adjust Wayland requirements for Xfce 4.20
+- build: Bump requirements for Xfce 4.20
+- xfsettingsd: Fix GVariant leak
+- Use a toggle button for the MIME chooser dropdown buttons
+- Revert "mime: Fix UMRs with GdkEvent"
+- mime: Fix UMRs with GdkEvent
+- mime: Fix string leak
+- display-settings: Fix XfceMode leak
+- mime: Fix GOptionContext leak
+- mouse: Fix XGetExtensionVersion leaks
+- mime: Fix leak in xfce_mime_window_row_activated
+- mime: Fix GList leak in xfce_mime_helper_chooser_pressed
+- mime: Fix xfce_mime_helper_category_to_string leak
+- mime: Fix xfce_str_replace leak
+- mime: Fix icon leaks
+- mime: Fix g_option_context_get_help leak
+- mime: Fix AtkRelationSet leak
+- build: Fix build with libxfce4ui master
+- xfsettingsd: pointers: Allow changing the size of device property 
+array
+- display-settings: Add missing translation
+- Enumerate/load icon themes off of the UI thread
+- appearance-settings: Fix memory leak
+- Fix gtk-layer-shell includes
+- appearance-settings: Fix scrolling via arrow keys in gtk theme list
+- display-settings: Update primary monitor status on setting change
+- display-settings: Fix primary monitor status for xfce4-notifyd
+- display-settings: Fix primary monitor status for xfce4-panel
+- xfsettingsd: Fix client side decoration layout
+- x11: displays: Really honor /Notify is set to "Do nothing"
+- Revert "x11: displays: Disable new outputs if /Notify is set to "Do 
+nothing""
+- mime-settings: Override GtkDialog::response()
+- settings-manager: Add xfce4-about
+- settings-manager: Remove xscreensaver
+- scan-build: Fix unix.Malloc
+- scan-build: Fix deadcode.DeadStores
+- scan-build: Add false positive file
+- gcc-analyzer: Add false positive file
+- build: clang: Fix -Wimplicit-const-int-float-conversion
+- build: clang: Fix -Wcast-align
+- build: clang: Fix -Wignored-attributes
+- keyboard-settings: Escape markup characters in command tooltips
+- build: Fix build with --enable-sound-settings
+- wayland: appearance-settings: Hide Xft settings
+- mouse-settings: Fixes reverse horizontal scrolling
+- display-settings: Listen to output change for minimal dialog too
+- display-settings: Avoid weird interact between main and minimal 
+dialogs
+- xfsettingsd: Use default display profile when several profiles match
+- Revert "Add new CI builds to build without X11 and Wayland"
+- Apply .clang-format file
+- Remove unnecessary dirname in local includes
+- clang-format: Use IncludeBlocks::Regroup
+- Apply .clang-format file
+- Preliminary cleanup
+- Bump required versions and remove dead code
+- Clean up and sort includes
+- clang-format: Add file
+- xfce-randr: Take RR_DoubleScan and RR_Interlace flags into account
+- appearance-settings: Show warnings for incomplete icon themes
+- build: Fix x11 detection by defining the right m4 macro
+- Translation Updates:
+  Albanian, Arabic, Armenian (Armenia), Asturian, Basque, Belarusian,
+  Belarusian (Tarask), Bulgarian, Catalan, Chinese (China), Chinese
+  (Hong Kong), Chinese (Taiwan), Croatian, Czech, Danish, Dutch,
+  Eastern Armenian, English (Australia), English (Canada), English
+  (United Kingdom), Estonian, Finnish, French, Galician, German, Greek,
+  Hebrew, Hungarian, Icelandic, Indonesian, Interlingue, Italian,
+  Japanese, Kabyle, Kazakh, Korean, Lithuanian, Malay, Norwegian
+  Bokmål, Norwegian Nynorsk, Occitan (post 1500), Polish, Portuguese,
+  Portuguese (Brazil), Romanian, Russian, Serbian, Slovak, Slovenian,
+  Spanish, Swedish, Thai, Turkish, Ukrainian, Uyghur
+
+4.19.2 (2024-03-31)
+======
+- Update copyright year
+- wayland: display-settings: Update struct members in order
+- display-settings: Reverse Default <-> Fallback logic to apply changes
+- display-profiles: Allow editing profile names
+- display-profiles: Use a profile id independent of the profile name
+- display-profiles: Show all profiles in tree view
+- display-profiles: Use consistent naming
+- display-profiles: Better user profile filtering
+- display-settings: Do not update default profile in XfceRandr
+- display-settings: Reset profile before saving
+- display-settings: Always provide an EDID hash
+- x11: display-settings: Get display infos from a single place
+- x11: display-settings: Bump xrandr min version
+- display-profiles: Simplify and clarify code
+- xfsettingsd: Try to match the default display profile as well
+- xfsettingsd: Fix memory leaks around get_matching_profile()
+- xsettings: Use correct flag in XInternAtom
+- x11: xfsettingsd: Round to nearest integer when DPI is involved
+- xfsettingsd: Lower warning level
+- display-settings: Round to nearest integer when scaling
+- display-settings: Make main dialog unique
+- xfsettingsd: Bypass display name detection if only one remains
+- display-settings: Share default setting values
+- display-settings: Do not snap mirrored outputs on geometry change
+- display-settings: Reset cursor on leave-notify-event
+- xfsettingsd: Use minimal display dialog only for 2 outputs
+- display-settings: Update primary indicator visibility when toggled
+- display-settings: Avoid confusion about primary display status
+- display-settings: Turn "auto-enable-profiles" into a combo box
+- Revert "display-settings: Include auto-enable profile in combo box"
+- display-settings: Reset cursor if release-event is outside scrollarea
+- display-settings: Update output positioning on geometry change
+- display-settings: Always delay spin button emptying
+- display-settings: Run secondary dialogs outside signal handlers
+- display-settings: Revert switch state when deactivation is cancelled
+- display-settings: Better update output positioning on user interact
+- display-settings: Apply changes only when Apply button is clicked
+- display-settings: Switch to one-dimensional scaling
+- Fix use of gdk_cursor_new*()
+- display-settings: Move get_extended_mode() up one abstraction level
+- display-settings: Always invalidate scroll area on settings change
+- display-settings: Better UI update when mirroring/unmirroring
+- display-settings: Revisit querying mirrored state
+- display-settings: Also reset scale when mirroring
+- display-settings: Some fixes around identify popups
+- display-settings: Update scale with mode and transform
+- display-settings: Take proper account of transformation for 
+positioning
+- wayland: display-settings: Fix is_mirrored()
+- display-settings: Avoid implicit mode change when enabling output
+- display-settings: Fix drawing scaling
+- x11: display-settings: Remove rounding
+- x11: display-settings: Fix meaning of scale factor
+- display-settings: Include auto-enable profile in combo box
+- display-settings: Modify only the first two displays in minimal mode
+- I18n: Update po/LINGUAS list
+- display-settings: Wrap profiles in a combo box in minimal dialog
+- display-settings: Add extend-{up,down} to minimal dialog
+- display-settings: Add extend-left to minimal dialog
+- wayland: display-settings: Disable minimal dialog positioning
+- display-settings: Remove right margin in minimal dialog without 
+profile
+- xfsettingsd: Fix -Wincompatible-pointer-types warning
+- Move X11 clipboard manager to libxfce4ui
+- I18n: Update po/LINGUAS list
+- display-settings: Cleanup profile image file too
+- display-settings: Allow to mirror disabled outputs
+- display-settings: Do not auto-apply profile when opening minimal 
+dialog
+- display-settings: Fix layout detection when opening minimal dialog
+- display-settings: Fix ellipsizing and spacing in minimal dialog
+- display-settings: Rename image files and cleanup
+- display-settings: Rename some ids in glade file and cleanup
+- display-settings: Rename _extend_right() to _extend()
+- display-settings: Better fit with the way GApplication works
+- display-settings: Fix xfconf warning
+- display-settings: Fix cairo surface management
+- Fix memory leaks around display_settings_get_profiles()
+- wayland: Ensure display settings are restored when change is cancelled
+- displays: Silence xfconf warning
+- displays: Fix wrong test for matching profiles
+- x11: displays: Fix use of deprecation macros
+- x11: displays: Disable new outputs if /Notify is set to "Do nothing"
+- wayland: display-settings: Fix disabled output not saved
+- Add new CI builds to build without X11 and Wayland
+- xfsettingsd: Always add sm-client option group
+- build: Check for gmodule-2.0 (V2)
+- Add check box to toggle adaptive/flat mouse accel profile with 
+libinput
+- build: Restrict XfceSMClient to X11
+- build: Fix typo in package version
+- Translation Updates:
+  Albanian, Arabic, Armenian (Armenia), Asturian, Basque, Belarusian,
+  Belarusian (Tarask), Bulgarian, Catalan, Chinese (China), Chinese
+  (Hong Kong), Chinese (Taiwan), Croatian, Czech, Danish, Dutch,
+  Eastern Armenian, English (Australia), English (Canada), English
+  (United Kingdom), Estonian, Finnish, French, Galician, German, Greek,
+  Hebrew, Hungarian, Icelandic, Indonesian, Interlingue, Italian,
+  Japanese, Kabyle, Kazakh, Korean, Lithuanian, Malay, Norwegian
+  Bokmål, Norwegian Nynorsk, Occitan (post 1500), Polish, Portuguese,
+  Portuguese (Brazil), Romanian, Russian, Serbian, Slovak, Slovenian,
+  Spanish, Swedish, Thai, Turkish, Ukrainian, Uyghur
+
+4.19.1 (2023-11-15)
+======
+- build: Fix make dist when configured with --disable-wayland
+- display-settings: Fix crash when using minimal dialog
+- display-settings: Use GTK Layer Shell for popups on Wayland
+- display-settings: Hide primary monitor widgets on Wayland
+- display-settings: Add XfceDisplaySettingsWayland
+- xfsettingsd: Add XfceDisplaysHelperWayland
+- wayland: Add support for wlr-output-management
+- display-settings: Add XfceDisplaySettings and move X11 code to X11 
+impl
+- display-settings: Remove dead code
+- xfsettingsd: Clean up displays.c a bit
+- xfsettingsd: Make XfceDisplaysHelper derivable and add X11 impl
+- build: Properly distinguish X11/Wayland code paths
+- display-settings: Fix memory management of confirmation dialog
+- xfsettingsd: displays: Always do some actions on RRScreenChangeNotify
+- xfsettingsd: displays: Fix memory leak
+- Fix xfce_titled_dialog_create_action_area() deprecation
+- settings-manager: Support absolute path as icon name
+- Replace deprecated xfce_spawn(_command_line)?_on_screen
+- appearance: Match more dark themes (fixes #495)
+- build: Check for gmodule-2.0
+- appearance: Check for presence of color-scheme key
+- build: Properly check for xmllint at configure time
+- mime-settings: Add multiselection (Fixes #346)
+- Apply matching xfwm4 when the switch is clicked
+- displays: Lower warning level
+- Displays: Fix finding a valid mode by refresh rate
+- I18n: Update po/LINGUAS list
+- I18n: Update po/LINGUAS list
+- Translation Updates:
+  Albanian, Basque, Bulgarian, Catalan, Chinese (China), Chinese
+  (Taiwan), Czech, Danish, Dutch, English (United Kingdom), Estonian,
+  French, German, Greek, Hebrew, Italian, Japanese, Kazakh, Korean,
+  Lithuanian, Norwegian Bokmål, Polish, Portuguese, Portuguese
+  (Brazil), Russian, Serbian, Slovenian, Spanish, Swedish, Ukrainian
+
+4.19.0 (2023-04-18)
+======
+- build: Use m4_defined min versions and cleanup
+- build: Use XDT_VERSION_INIT and get rid of configure.ac.in
+- build: Switch from intltool to gettext
+- Add UI to toggle libinput's hires scrolling events
+- xfsettingsd: Add comment about GTK 3.24.38 required for gtk-modules
+- xfsettingsd: Add GtkSettings synchronization via gtk-modules
+- dialogs: Remove GSettings syncs handled by XfceGtkSettingsHelper
+- xfsettingsd: Add XfceGtkSettingsHelper
+- xfsettingsd: Guard X11-specific code
+- xfsettingsd: xsettings.xml cleanup
+- Hide libinput UI when we don't use libinput
+- dialogs: Secure use of GSettings
+- xfsettingsd: Fix wrong test for property removal
+- xfsettingsd: Update also the type when updating a value
+- Add combo box to set click method with libinput
+- Add check box for libinput disable while typing
+- keyboard-settings: Fix critical when opening layout selection dialog
+- appearance-install-theme: Fix error message
+- appearance-install-theme: Do not mention file size in error message
+- appearance-install-theme: Check for theme package validity
+- appearance-install-theme: Update GTK icon cache after installing
+- appearance-install-theme: detect icon themes first (#271)
+- Update bug report address
+- display: Check for XError on transform apply
+- Update copyright year
+- appearance-install-theme: make cleanup safer
+- appearance-install-theme: Use recommended way of command substitution.
+- appearance-install-theme: Convert to POSIX
+- mime-settings: Increase dialog size
+- display: fix blurry 'help' indicator on output
+- display: fix blurry icon in profiles treeview
+- display: fix blurry icons in minimal display settings dialog
+- mime: fix blurry icons in default app menus
+- mouse: fix blurriness in cursor theme previews
+- appearance: fix blurry subpixel antialias icons
+- appearance: fix blurry icon theme previews
+- xfsettingsd: Make xsettings.xml well-formed (Fixes #431)
+- xfsettingsd: Remove duplicated config line (Fixes #425)
+- appearance: Add clickable link to xfwm4_sync label
+- xfsettingsd: Make CSD opt-in
+- Translation Updates:
+  Albanian, Arabic, Armenian (Armenia), Asturian, Basque, Belarusian,
+  Belarusian (Tarask), Bulgarian, Catalan, Chinese (China), Chinese
+  (Hong Kong), Chinese (Taiwan), Croatian, Czech, Danish, Dutch,
+  Eastern Armenian, English (Australia), English (Canada), English
+  (United Kingdom), Estonian, Finnish, French, Galician, German, Greek,
+  Hebrew, Hungarian, Icelandic, Indonesian, Interlingue, Italian,
+  Japanese, Kabyle, Kazakh, Korean, Lithuanian, Malay, Norwegian
+  Bokmål, Norwegian Nynorsk, Occitan (post 1500), Polish, Portuguese,
+  Portuguese (Brazil), Romanian, Russian, Serbian, Slovak, Slovenian,
+  Spanish, Swedish, Thai, Turkish, Ukrainian, Uyghur
+
+4.18.0 (2022-12-15)
+======
+- build: Bump requirements for Xfce 4.18
+- Translation Updates:
+  Hungarian, Lithuanian, Russian, Swedish, Turkish
+
+4.17.3 (2022-12-01)
+======
+- appearance: Sync color scheme to gsettings (Fixes #406)
+- appearance: Fix mem leaks
+- settings-manager: Add padding to embedded dialogs (Fixes #388)
+- display-settings: Search for clonable modes only by resolution
+- Translation Updates:
+  Chinese (China)
+
+4.17.2 (2022-11-12)
+======
+- Bumped copyright to 2022
+- mime-settings: Properly quote command parameters
+- Revert "Escape characters which do not belong into an URI/URL (Issue 
+#390)"
+
+
+4.17.1 (2022-11-07)
+======
+- Escape characters which do not belong into an URI/URL (Issue #390)
+
+
+4.17.0 (2022-11-01)
+======
+- mime-helpers: Add Alacritty and kitty (Fixes #378)
+- color-settings: Destroy dialog before releasing its GtkBuilder
+- dialogs: Revert type hint changes
+- Improve wording
+- Add binding for /Gtk/DialogsUseHeader in appearance dialog
+- appearance: Fix theme list selection (#191, #270, #332)
+- xfce-mime-helper: exo_str_is_equal -> g_strcmp0
+- xfce4-mime-helper: Prefer full command when basic command is env 
+(Fixes #358)
+- Add Flatpak binaries (#360)
+- Fix a recursive lock in libX11.
+- appearance: Code style fixes
+- appearance: Fix SyncThemes property path and default value
+- Add addional checks to xfce_settings_editor_box_selection_changed
+- Fix invalid cast error
+- Fix $DISPLAY being set to wrong value
+- build: Fix intltool lock file problem during make distcheck
+- color-settings: Fix ColorSettings release
+- Add search bar to search per component
+- Use 2 decimals for refresh rate (Issue #351)
+- display: Select next preset when minimal dialog is activated (!22)
+- display: Add helper functions
+- Update COPYING
+- Replace deprecated spawn_command_line_on_screen with 
+spawn_command_line
+- Fix help button action
+- Updated required libxfce4util version
+- Remove dependence on exo-string
+- settings-manager: Always show the search entry, no slider, no button
+- display: Add 'autoconnect mode' setting (Fixes #311)
+- Switch to using xfce_gtk_label_set_a11y_relation
 - keyboard: Mark system defaults switch as active (Fixes #310)
+- Revert "keyboard: Correctly initialize setting (Fixes #310)"
 - keyboard: Correctly initialize setting (Fixes #310)
 - keyboard: Fix icon name in settings dialog
-- keyboard: Make buttons translatable (Fixes #306)
 - xfsettingsd: Fix setting float array properties
-- Translation Updates:
-  Arabic, Basque, Bulgarian, Estonian, Hebrew, Norwegian Bokmål,
-  Slovenian, Spanish, Swedish, Thai, Ukrainian
-
-4.16.1
-======
-- display: Fix scale by rounding (Fixes #258)
+- keyboard: Make buttons translatable (Fixes #306)
+- mime-settings: Allow filtering by application name
 - Drop preferences-desktop-default-applications icon name
+- display: Switch to MessageDialog for confirmation
+- display: Fix scale by rounding (Fixes #258)
+- appearance: Add option to sync xfwm4 theme
+- display: Add 1.25 and 1.75 ratios to presets
+- Fix typo
+- Remove unused variable
+- Default to using /tmp for temporary directory base if both 
+XDG_CACHE_HOME and TMPDIR are not defined in the environment.
 - Also allocate terminating element
 - Translation Updates:
   Albanian, Arabic, Armenian (Armenia), Asturian, Basque, Belarusian,
@@ -20,11 +402,11 @@
   Chinese (Hong Kong), Chinese (Taiwan), Croatian, Czech, Danish,
   Dutch, Eastern Armenian, English (Australia), English (Canada),
   English (United Kingdom), Estonian, Finnish, French, Galician,
-  German, Greek, Hebrew, Hungarian, Icelandic, Indonesian, Interlingue,
-  Italian, Japanese, Kabyle, Kazakh, Korean, Lithuanian, Malay,
-  Norwegian Bokmål, Norwegian Nynorsk, Occitan (post 1500), Polish,
-  Portuguese, Portuguese (Brazil), Romanian, Russian, Serbian, Slovak,
-  Slovenian, Spanish, Swedish, Thai, Turkish, Ukrainian
+  Georgian, German, Greek, Hebrew, Hungarian, Icelandic, Indonesian,
+  Interlingue, Italian, Japanese, Kabyle, Kazakh, Korean, Lithuanian,
+  Malay, Norwegian Bokmål, Norwegian Nynorsk, Occitan (post 1500),
+  Polish, Portuguese, Portuguese (Brazil), Romanian, Russian, Serbian,
+  Slovak, Slovenian, Spanish, Swedish, Thai, Turkish, Ukrainian, Uyghur
 
 4.16.0
 ======

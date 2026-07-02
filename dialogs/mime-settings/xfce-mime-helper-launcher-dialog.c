@@ -17,13 +17,14 @@
  */
 
 #ifdef HAVE_CONFIG_H
-#include <config.h>
+#include "config.h"
 #endif
 
-#include <xfce-mime-helper-chooser.h>
-#include <xfce-mime-helper-enum-types.h>
-#include <xfce-mime-helper-launcher-dialog.h>
-#include <gtk/gtkx.h>
+#include "xfce-mime-helper-chooser.h"
+#include "xfce-mime-helper-enum-types.h"
+#include "xfce-mime-helper-launcher-dialog.h"
+
+#include <libxfce4ui/libxfce4ui.h>
 
 
 
@@ -36,17 +37,20 @@ enum
 
 
 
-static void xfce_mime_helper_launcher_dialog_get_property     (GObject                      *object,
-                                                               guint                         prop_id,
-                                                               GValue                       *value,
-                                                               GParamSpec                   *pspec);
-static void xfce_mime_helper_launcher_dialog_set_property     (GObject                      *object,
-                                                               guint                         prop_id,
-                                                               const GValue                 *value,
-                                                               GParamSpec                   *pspec);
-static void xfce_mime_helper_launcher_dialog_notify_is_valid  (XfceMimeHelperChooser        *chooser,
-                                                               GParamSpec                   *pspec,
-                                                               XfceMimeHelperLauncherDialog *launcher_dialog);
+static void
+xfce_mime_helper_launcher_dialog_get_property (GObject *object,
+                                               guint prop_id,
+                                               GValue *value,
+                                               GParamSpec *pspec);
+static void
+xfce_mime_helper_launcher_dialog_set_property (GObject *object,
+                                               guint prop_id,
+                                               const GValue *value,
+                                               GParamSpec *pspec);
+static void
+xfce_mime_helper_launcher_dialog_notify_is_valid (XfceMimeHelperChooser *chooser,
+                                                  GParamSpec *pspec,
+                                                  XfceMimeHelperLauncherDialog *launcher_dialog);
 
 
 
@@ -57,8 +61,8 @@ struct _XfceMimeHelperLauncherDialogClass
 
 struct _XfceMimeHelperLauncherDialog
 {
-  GtkDialog              __parent__;
-  GtkWidget             *label;
+  GtkDialog __parent__;
+  GtkWidget *label;
   XfceMimeHelperCategory category;
 };
 
@@ -98,13 +102,10 @@ xfce_mime_helper_launcher_dialog_class_init (XfceMimeHelperLauncherDialogClass *
 static void
 xfce_mime_helper_launcher_dialog_init (XfceMimeHelperLauncherDialog *launcher_dialog)
 {
-  AtkRelationSet *relations;
-  AtkRelation    *relation;
-  AtkObject      *object;
-  GtkWidget      *chooser;
-  GtkWidget      *image;
-  GtkWidget      *hbox;
-  GtkWidget      *vbox;
+  GtkWidget *chooser;
+  GtkWidget *image;
+  GtkWidget *hbox;
+  GtkWidget *vbox;
 
   gtk_dialog_add_button (GTK_DIALOG (launcher_dialog), _("_Cancel"), GTK_RESPONSE_CANCEL);
   gtk_dialog_add_button (GTK_DIALOG (launcher_dialog), _("_OK"), GTK_RESPONSE_OK);
@@ -136,20 +137,15 @@ xfce_mime_helper_launcher_dialog_init (XfceMimeHelperLauncherDialog *launcher_di
   gtk_box_pack_start (GTK_BOX (vbox), chooser, FALSE, FALSE, 0);
   gtk_widget_show (chooser);
 
-  /* set Atk label relation for the chooser */
-  object = gtk_widget_get_accessible (chooser);
-  relations = atk_object_ref_relation_set (gtk_widget_get_accessible (launcher_dialog->label));
-  relation = atk_relation_new (&object, 1, ATK_RELATION_LABEL_FOR);
-  atk_relation_set_add (relations, relation);
-  g_object_unref (G_OBJECT (relation));
+  xfce_gtk_label_set_a11y_relation (GTK_LABEL (launcher_dialog->label), GTK_WIDGET (chooser));
 }
 
 
 
 static void
-xfce_mime_helper_launcher_dialog_get_property (GObject    *object,
-                                               guint       prop_id,
-                                               GValue     *value,
+xfce_mime_helper_launcher_dialog_get_property (GObject *object,
+                                               guint prop_id,
+                                               GValue *value,
                                                GParamSpec *pspec)
 {
   XfceMimeHelperLauncherDialog *launcher_dialog = XFCE_MIME_HELPER_LAUNCHER_DIALOG (object);
@@ -169,10 +165,10 @@ xfce_mime_helper_launcher_dialog_get_property (GObject    *object,
 
 
 static void
-xfce_mime_helper_launcher_dialog_set_property (GObject      *object,
-                                               guint         prop_id,
+xfce_mime_helper_launcher_dialog_set_property (GObject *object,
+                                               guint prop_id,
                                                const GValue *value,
-                                               GParamSpec   *pspec)
+                                               GParamSpec *pspec)
 {
   XfceMimeHelperLauncherDialog *launcher_dialog = XFCE_MIME_HELPER_LAUNCHER_DIALOG (object);
 
@@ -191,8 +187,8 @@ xfce_mime_helper_launcher_dialog_set_property (GObject      *object,
 
 
 static void
-xfce_mime_helper_launcher_dialog_notify_is_valid (XfceMimeHelperChooser        *chooser,
-                                                  GParamSpec                   *pspec,
+xfce_mime_helper_launcher_dialog_notify_is_valid (XfceMimeHelperChooser *chooser,
+                                                  GParamSpec *pspec,
                                                   XfceMimeHelperLauncherDialog *launcher_dialog)
 {
   g_return_if_fail (XFCE_MIME_IS_HELPER_CHOOSER (chooser));
@@ -213,7 +209,7 @@ xfce_mime_helper_launcher_dialog_notify_is_valid (XfceMimeHelperChooser        *
  *
  * Return value: the newly allocated #XfceMimeHelperLauncherDialog.
  **/
-GtkWidget*
+GtkWidget *
 xfce_mime_helper_launcher_dialog_new (XfceMimeHelperCategory category)
 {
   g_return_val_if_fail (category < XFCE_MIME_HELPER_N_CATEGORIES, NULL);
@@ -249,18 +245,17 @@ xfce_mime_helper_launcher_dialog_get_category (const XfceMimeHelperLauncherDialo
  **/
 void
 xfce_mime_helper_launcher_dialog_set_category (XfceMimeHelperLauncherDialog *launcher_dialog,
-                                               XfceMimeHelperCategory        category)
+                                               XfceMimeHelperCategory category)
 {
-  static const gchar *MESSAGES[] =
-  {
-    N_("Please choose your preferred Web\n"
-       "Browser now and click OK to proceed."),
-    N_("Please choose your preferred Mail Reader\n"
-       "now and click OK to proceed."),
-    N_("Please choose your preferred File Manager\n"
-       "now and click OK to proceed."),
-    N_("Please choose your preferred Terminal\n"
-       "Emulator now and click OK to proceed."),
+  static const gchar *MESSAGES[] = {
+    N_ ("Please choose your preferred Web\n"
+        "Browser now and click OK to proceed."),
+    N_ ("Please choose your preferred Mail Reader\n"
+        "now and click OK to proceed."),
+    N_ ("Please choose your preferred File Manager\n"
+        "now and click OK to proceed."),
+    N_ ("Please choose your preferred Terminal\n"
+        "Emulator now and click OK to proceed."),
   };
 
   /* sanity check the categories */
@@ -276,5 +271,3 @@ xfce_mime_helper_launcher_dialog_set_category (XfceMimeHelperLauncherDialog *lau
   launcher_dialog->category = category;
   g_object_notify (G_OBJECT (launcher_dialog), "category");
 }
-
-

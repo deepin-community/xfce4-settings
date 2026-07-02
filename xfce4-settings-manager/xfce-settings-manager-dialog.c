@@ -20,27 +20,22 @@
  */
 
 #ifdef HAVE_CONFIG_H
-#include <config.h>
+#include "config.h"
 #endif
-
-#ifdef HAVE_UNISTD_H
-#include <unistd.h>
-#endif
-#ifdef HAVE_STRING_H
-#include <string.h>
-#endif
-
-#include <gtk/gtk.h>
-#include <gtk/gtkx.h>
-#include <gdk/gdkkeysyms.h>
-
-#include <libxfce4util/libxfce4util.h>
-#include <libxfce4ui/libxfce4ui.h>
-#include <xfconf/xfconf.h>
-#include <garcon/garcon.h>
-#include <exo/exo.h>
 
 #include "xfce-settings-manager-dialog.h"
+
+#include <exo/exo.h>
+#include <garcon/garcon.h>
+#include <gdk/gdkkeysyms.h>
+#include <libxfce4ui/libxfce4ui.h>
+#include <libxfce4util/libxfce4util.h>
+#include <xfconf/xfconf.h>
+
+#ifdef ENABLE_X11
+#include <gdk/gdkx.h>
+#include <gtk/gtkx.h>
+#endif
 
 #define TEXT_WIDTH (128)
 #define ICON_WIDTH (48)
@@ -56,51 +51,49 @@ struct _XfceSettingsManagerDialog
 {
     XfceTitledDialog __parent__;
 
-    XfconfChannel  *channel;
-    GarconMenu     *menu;
+    XfconfChannel *channel;
+    GarconMenu *menu;
 
-    GtkListStore   *store;
+    GtkListStore *store;
 
-    GtkWidget      *revealer;
-    GtkWidget      *filter_button;
-    GtkWidget      *filter_entry;
-    gchar          *filter_text;
+    GtkWidget *filter_bar;
+    GtkWidget *filter_entry;
+    gchar *filter_text;
 
-    GtkWidget      *category_viewport;
-    GtkWidget      *category_scroll;
-    GtkWidget      *category_box;
+    GtkWidget *category_viewport;
+    GtkWidget *category_scroll;
+    GtkWidget *category_box;
 
-    GList          *categories;
+    GList *categories;
 
     GtkCssProvider *css_provider;
 
-    GtkWidget      *socket_scroll;
-    GtkWidget      *socket_viewport;
+    GtkWidget *socket_scroll;
+    GtkWidget *socket_viewport;
     GarconMenuItem *socket_item;
 
-    GtkWidget      *button_back;
-    GtkWidget      *button_help;
+    GtkWidget *button_back;
+    GtkWidget *button_help;
 
-    gchar          *help_page;
-    gchar          *help_component;
-    gchar          *help_version;
+    gchar *help_page;
+    gchar *help_component;
+    gchar *help_version;
 };
 
 typedef struct
 {
-    GarconMenuDirectory       *directory;
+    GarconMenuDirectory *directory;
     XfceSettingsManagerDialog *dialog;
-    GtkWidget                 *iconview;
-    GtkWidget                 *box;
-}
-DialogCategory;
+    GtkWidget *iconview;
+    GtkWidget *box;
+} DialogCategory;
 
 
 
 enum
 {
     COLUMN_NAME,
-    COLUMN_ICON_NAME,
+    COLUMN_GICON,
     COLUMN_TOOLTIP,
     COLUMN_MENU_ITEM,
     COLUMN_MENU_DIRECTORY,
@@ -110,25 +103,33 @@ enum
 
 
 
-static void     xfce_settings_manager_dialog_finalize        (GObject                   *object);
-static void     xfce_settings_manager_dialog_style_updated   (GtkWidget                 *widget);
-static void     xfce_settings_manager_dialog_set_hover_style (XfceSettingsManagerDialog *dialog);
-static void     xfce_settings_manager_dialog_response        (GtkDialog                 *widget,
-                                                              gint                       response_id);
-static void     xfce_settings_manager_dialog_set_title       (XfceSettingsManagerDialog *dialog,
-                                                              const gchar               *title,
-                                                              const gchar               *icon_name);
-static void     xfce_settings_manager_dialog_go_back         (XfceSettingsManagerDialog *dialog);
-static void     xfce_settings_manager_show_filter_toggled    (GtkToggleButton           *button,
-                                                              gpointer                   user_data);
-static void     xfce_settings_manager_dialog_entry_changed   (GtkWidget                 *entry,
-                                                              XfceSettingsManagerDialog *dialog);
-static gboolean xfce_settings_manager_dialog_entry_key_press (GtkWidget                 *entry,
-                                                              GdkEventKey               *event,
-                                                              XfceSettingsManagerDialog *dialog);
-static void     xfce_settings_manager_dialog_menu_reload     (XfceSettingsManagerDialog *dialog);
-static void     xfce_settings_manager_dialog_scroll_to_item  (GtkWidget                 *iconview,
-                                                              XfceSettingsManagerDialog *dialog);
+static void
+xfce_settings_manager_dialog_finalize (GObject *object);
+static void
+xfce_settings_manager_dialog_style_updated (GtkWidget *widget);
+static void
+xfce_settings_manager_dialog_set_hover_style (XfceSettingsManagerDialog *dialog);
+static void
+xfce_settings_manager_dialog_response (GtkDialog *widget,
+                                       gint response_id);
+static void
+xfce_settings_manager_dialog_set_title (XfceSettingsManagerDialog *dialog,
+                                        const gchar *title,
+                                        const gchar *icon_name);
+static void
+xfce_settings_manager_dialog_go_back (XfceSettingsManagerDialog *dialog);
+static void
+xfce_settings_manager_dialog_entry_changed (GtkWidget *entry,
+                                            XfceSettingsManagerDialog *dialog);
+static gboolean
+xfce_settings_manager_dialog_entry_key_press (GtkWidget *entry,
+                                              GdkEventKey *event,
+                                              XfceSettingsManagerDialog *dialog);
+static void
+xfce_settings_manager_dialog_menu_reload (XfceSettingsManagerDialog *dialog);
+static void
+xfce_settings_manager_dialog_scroll_to_item (GtkWidget *iconview,
+                                             XfceSettingsManagerDialog *dialog);
 
 
 
@@ -139,7 +140,7 @@ G_DEFINE_TYPE (XfceSettingsManagerDialog, xfce_settings_manager_dialog, XFCE_TYP
 static void
 xfce_settings_manager_dialog_class_init (XfceSettingsManagerDialogClass *klass)
 {
-    GObjectClass   *gobject_class;
+    GObjectClass *gobject_class;
     GtkDialogClass *gtkdialog_class;
     GtkWidgetClass *gtkwiget_class;
 
@@ -180,7 +181,8 @@ xfce_settings_manager_queue_resize_cb (gpointer user_data)
 
 
 static void
-xfce_settings_manager_dialog_check_resize (GtkWidget *widget, gpointer *user_data)
+xfce_settings_manager_dialog_check_resize (GtkWidget *widget,
+                                           gpointer *user_data)
 {
     XfceSettingsManagerDialog *dialog = XFCE_SETTINGS_MANAGER_DIALOG (user_data);
     xfce_settings_manager_queue_resize (dialog);
@@ -192,19 +194,18 @@ static void
 xfce_settings_manager_dialog_init (XfceSettingsManagerDialog *dialog)
 {
     GtkWidget *dialog_vbox;
-    GtkWidget *box;
     GtkWidget *entry;
     GtkWidget *scroll;
     GtkWidget *viewport;
     GtkWidget *image;
     GtkWidget *button;
-    gchar     *path;
+    gchar *path;
 
     dialog->channel = xfconf_channel_get ("xfce4-settings-manager");
 
     dialog->store = gtk_list_store_new (N_COLUMNS,
                                         G_TYPE_STRING,
-                                        G_TYPE_STRING,
+                                        G_TYPE_OBJECT,
                                         G_TYPE_STRING,
                                         GARCON_TYPE_MENU_ITEM,
                                         GARCON_TYPE_MENU_DIRECTORY,
@@ -215,13 +216,11 @@ xfce_settings_manager_dialog_init (XfceSettingsManagerDialog *dialog)
     g_free (path);
 
     gtk_window_set_default_size (GTK_WINDOW (dialog),
-      xfconf_channel_get_int (dialog->channel, "/last/window-width", 640),
-      xfconf_channel_get_int (dialog->channel, "/last/window-height", 500));
+                                 xfconf_channel_get_int (dialog->channel, "/last/window-width", 640),
+                                 xfconf_channel_get_int (dialog->channel, "/last/window-height", 500));
     xfce_settings_manager_dialog_set_title (dialog, NULL, NULL);
 
     /* Add a buttonbox (Help, All Settings, Close) at bottom of the main box */
-    xfce_titled_dialog_create_action_area (XFCE_TITLED_DIALOG (dialog));
-
     dialog->button_help = xfce_titled_dialog_add_button (XFCE_TITLED_DIALOG (dialog), _("_Help"), GTK_RESPONSE_HELP);
     image = gtk_image_new_from_icon_name ("help-browser", GTK_ICON_SIZE_BUTTON);
     gtk_button_set_image (GTK_BUTTON (dialog->button_help), image);
@@ -231,40 +230,28 @@ xfce_settings_manager_dialog_init (XfceSettingsManagerDialog *dialog)
     gtk_button_set_image (GTK_BUTTON (dialog->button_back), image);
     gtk_widget_set_sensitive (dialog->button_back, FALSE);
     g_signal_connect_swapped (G_OBJECT (dialog->button_back), "clicked",
-        G_CALLBACK (xfce_settings_manager_dialog_go_back), dialog);
+                              G_CALLBACK (xfce_settings_manager_dialog_go_back), dialog);
 
     button = xfce_titled_dialog_add_button (XFCE_TITLED_DIALOG (dialog), _("_Close"), GTK_RESPONSE_CLOSE);
     image = gtk_image_new_from_icon_name ("window-close-symbolic", GTK_ICON_SIZE_BUTTON);
     gtk_button_set_image (GTK_BUTTON (button), image);
 
     /* Add the filter bar */
-    box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-    dialog->revealer = gtk_revealer_new ();
-    gtk_revealer_set_transition_type (GTK_REVEALER (dialog->revealer), GTK_REVEALER_TRANSITION_TYPE_SLIDE_DOWN);
-    gtk_widget_set_margin_top (box, 4);
-    gtk_container_add (GTK_CONTAINER (dialog->revealer), box);
-    gtk_widget_show (dialog->revealer);
-
-    dialog->filter_button = button = gtk_toggle_button_new ();
-    image = gtk_image_new_from_icon_name ("edit-find-symbolic", GTK_ICON_SIZE_BUTTON);
-    gtk_button_set_image (GTK_BUTTON (button), image);
-    gtk_header_bar_pack_end (GTK_HEADER_BAR (gtk_dialog_get_header_bar (GTK_DIALOG (dialog))), button);
-    gtk_widget_show (button);
-    g_signal_connect (G_OBJECT (button), "toggled", G_CALLBACK (xfce_settings_manager_show_filter_toggled), dialog);
-    xfconf_g_property_bind (dialog->channel, "/last/filter-visible", G_TYPE_BOOLEAN, G_OBJECT (button), "active");
-
+    dialog->filter_bar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_set_margin_top (dialog->filter_bar, 4);
+    gtk_widget_set_margin_end (dialog->filter_bar, 5);
     dialog->filter_entry = entry = gtk_search_entry_new ();
-    gtk_box_pack_start (GTK_BOX (box), entry, TRUE, FALSE, 0);
-    gtk_widget_set_valign (entry, GTK_ALIGN_CENTER);
+    gtk_box_pack_start (GTK_BOX (dialog->filter_bar), entry, TRUE, FALSE, 0);
+    gtk_widget_set_halign (dialog->filter_bar, GTK_ALIGN_END);
     g_signal_connect (G_OBJECT (entry), "changed",
-        G_CALLBACK (xfce_settings_manager_dialog_entry_changed), dialog);
+                      G_CALLBACK (xfce_settings_manager_dialog_entry_changed), dialog);
     g_signal_connect (G_OBJECT (entry), "key-press-event",
-        G_CALLBACK (xfce_settings_manager_dialog_entry_key_press), dialog);
-    gtk_widget_show_all (box);
+                      G_CALLBACK (xfce_settings_manager_dialog_entry_key_press), dialog);
+    gtk_widget_show_all (dialog->filter_bar);
 
     dialog_vbox = gtk_dialog_get_content_area (GTK_DIALOG (dialog));
 
-    gtk_box_pack_start (GTK_BOX (dialog_vbox), dialog->revealer, FALSE, TRUE, 0);
+    gtk_box_pack_start (GTK_BOX (dialog_vbox), dialog->filter_bar, FALSE, TRUE, 0);
 
     dialog->category_scroll = scroll = gtk_scrolled_window_new (NULL, NULL);
     gtk_scrolled_window_set_shadow_type (GTK_SCROLLED_WINDOW (scroll), GTK_SHADOW_ETCHED_IN);
@@ -283,9 +270,10 @@ xfce_settings_manager_dialog_init (XfceSettingsManagerDialog *dialog)
     gtk_container_set_border_width (GTK_CONTAINER (dialog->category_box), 6);
     gtk_widget_show (dialog->category_box);
     gtk_widget_set_size_request (dialog->category_box,
-                                 TEXT_WIDTH   /* text */
-                                 + ICON_WIDTH /* icon */
-                                 + (5 * 6)    /* borders */, -1);
+                                 TEXT_WIDTH /* text */
+                                     + ICON_WIDTH /* icon */
+                                     + (5 * 6) /* borders */,
+                                 -1);
 
     /* pluggable dialog scrolled window and viewport */
     dialog->socket_scroll = scroll = gtk_scrolled_window_new (NULL, NULL);
@@ -296,6 +284,7 @@ xfce_settings_manager_dialog_init (XfceSettingsManagerDialog *dialog)
 
     dialog->socket_viewport = viewport = gtk_viewport_new (NULL, NULL);
     gtk_container_add (GTK_CONTAINER (scroll), viewport);
+    gtk_container_set_border_width (GTK_CONTAINER (viewport), 6); /* reveal scroll effects */
     gtk_viewport_set_shadow_type (GTK_VIEWPORT (viewport), GTK_SHADOW_NONE);
     gtk_widget_show (viewport);
 
@@ -304,7 +293,7 @@ xfce_settings_manager_dialog_init (XfceSettingsManagerDialog *dialog)
     xfce_settings_manager_dialog_menu_reload (dialog);
 
     g_signal_connect_swapped (G_OBJECT (dialog->menu), "reload-required",
-        G_CALLBACK (xfce_settings_manager_dialog_menu_reload), dialog);
+                              G_CALLBACK (xfce_settings_manager_dialog_menu_reload), dialog);
 
     g_signal_connect (G_OBJECT (dialog), "check-resize", G_CALLBACK (xfce_settings_manager_dialog_check_resize), dialog);
 }
@@ -351,10 +340,10 @@ static void
 xfce_settings_manager_dialog_set_hover_style (XfceSettingsManagerDialog *dialog)
 {
     GtkStyleContext *context;
-    GdkRGBA          color;
-    gchar           *css_string;
-    gchar           *color_text;
-    GdkScreen       *screen;
+    GdkRGBA color;
+    gchar *css_string;
+    gchar *color_text;
+    GdkScreen *screen;
 
     context = gtk_widget_get_style_context (GTK_WIDGET (dialog));
     /* Reset the provider to make sure we drop the previous Gtk theme style */
@@ -380,10 +369,10 @@ xfce_settings_manager_dialog_set_hover_style (XfceSettingsManagerDialog *dialog)
 
 static void
 xfce_settings_manager_dialog_response (GtkDialog *widget,
-                                       gint       response_id)
+                                       gint response_id)
 {
     XfceSettingsManagerDialog *dialog = XFCE_SETTINGS_MANAGER_DIALOG (widget);
-    const gchar               *help_component;
+    const gchar *help_component;
 
     if (response_id == GTK_RESPONSE_NONE)
         return;
@@ -404,16 +393,16 @@ xfce_settings_manager_dialog_response (GtkDialog *widget,
     else
     {
         GdkWindowState state;
-        gint           width, height;
+        gint width, height;
 
         /* Don't save the state for full-screen windows */
-        state = gdk_window_get_state (gtk_widget_get_window(GTK_WIDGET(widget)));
+        state = gdk_window_get_state (gtk_widget_get_window (GTK_WIDGET (widget)));
 
         if ((state & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN)) == 0)
         {
             /* Save window size */
             gtk_window_get_size (GTK_WINDOW (widget), &width, &height);
-            xfconf_channel_set_int (dialog->channel, "/last/window-width", width),
+            xfconf_channel_set_int (dialog->channel, "/last/window-width", width);
             xfconf_channel_set_int (dialog->channel, "/last/window-height", height);
         }
 
@@ -427,8 +416,8 @@ xfce_settings_manager_dialog_response (GtkDialog *widget,
 
 static void
 xfce_settings_manager_dialog_set_title (XfceSettingsManagerDialog *dialog,
-                                        const gchar               *title,
-                                        const gchar               *icon_name)
+                                        const gchar *title,
+                                        const gchar *icon_name)
 {
     g_return_if_fail (XFCE_IS_SETTINGS_MANAGER_DIALOG (dialog));
 
@@ -455,29 +444,29 @@ xfce_settings_manager_dialog_iconview_find (gconstpointer a,
 
 
 static gboolean
-xfce_settings_manager_dialog_iconview_keynav_failed (ExoIconView               *current_view,
-                                                     GtkDirectionType           direction,
+xfce_settings_manager_dialog_iconview_keynav_failed (ExoIconView *current_view,
+                                                     GtkDirectionType direction,
                                                      XfceSettingsManagerDialog *dialog)
 {
-    GList          *li;
-    GtkTreePath    *path;
-    ExoIconView    *new_view;
-    gboolean        result = FALSE;
-    GtkTreeModel   *model;
-    GtkTreeIter     iter;
-    gint            col_old, col_new;
-    gint            dist_prev, dist_new;
-    GtkTreePath    *sel_path;
+    GList *li;
+    GtkTreePath *path;
+    ExoIconView *new_view;
+    gboolean result = FALSE;
+    GtkTreeModel *model;
+    GtkTreeIter iter;
+    gint col_old, col_new;
+    gint dist_prev, dist_new;
+    GtkTreePath *sel_path;
     DialogCategory *category;
 
     if (direction == GTK_DIR_UP || direction == GTK_DIR_DOWN)
     {
         /* find this category in the list */
         li = g_list_find_custom (dialog->categories, current_view,
-            xfce_settings_manager_dialog_iconview_find);
+                                 xfce_settings_manager_dialog_iconview_find);
 
         /* find the next of previous visible item */
-        for (; li != NULL; )
+        for (; li != NULL;)
         {
             if (direction == GTK_DIR_DOWN)
                 li = g_list_next (li);
@@ -512,25 +501,24 @@ xfce_settings_manager_dialog_iconview_keynav_failed (ExoIconView               *
             {
                 do
                 {
-                     path = gtk_tree_model_get_path (model, &iter);
-                     col_new = exo_icon_view_get_item_column (new_view, path);
-                     dist_new = ABS (col_new - col_old);
+                    path = gtk_tree_model_get_path (model, &iter);
+                    col_new = exo_icon_view_get_item_column (new_view, path);
+                    dist_new = ABS (col_new - col_old);
 
-                     if ((direction == GTK_DIR_UP && dist_new <= dist_prev)
-                         || (direction == GTK_DIR_DOWN  && dist_new < dist_prev))
-                     {
-                         if (sel_path != NULL)
-                             gtk_tree_path_free (sel_path);
+                    if ((direction == GTK_DIR_UP && dist_new <= dist_prev)
+                        || (direction == GTK_DIR_DOWN && dist_new < dist_prev))
+                    {
+                        if (sel_path != NULL)
+                            gtk_tree_path_free (sel_path);
 
-                         sel_path = path;
-                         dist_prev = dist_new;
-                     }
-                     else
-                     {
-                         gtk_tree_path_free (path);
-                     }
-                }
-                while (gtk_tree_model_iter_next (model, &iter));
+                        sel_path = path;
+                        dist_prev = dist_new;
+                    }
+                    else
+                    {
+                        gtk_tree_path_free (path);
+                    }
+                } while (gtk_tree_model_iter_next (model, &iter));
             }
 
             if (G_LIKELY (sel_path != NULL))
@@ -553,19 +541,19 @@ xfce_settings_manager_dialog_iconview_keynav_failed (ExoIconView               *
 
 
 static gboolean
-xfce_settings_manager_dialog_query_tooltip (GtkWidget                 *iconview,
-                                            gint                       x,
-                                            gint                       y,
-                                            gboolean                   keyboard_mode,
-                                            GtkTooltip                *tooltip,
+xfce_settings_manager_dialog_query_tooltip (GtkWidget *iconview,
+                                            gint x,
+                                            gint y,
+                                            gboolean keyboard_mode,
+                                            GtkTooltip *tooltip,
                                             XfceSettingsManagerDialog *dialog)
 {
-    GtkTreePath    *path;
-    GValue          value = { 0, };
-    GtkTreeModel   *model;
-    GtkTreeIter     iter;
+    GtkTreePath *path;
+    GValue value = G_VALUE_INIT;
+    GtkTreeModel *model;
+    GtkTreeIter iter;
     GarconMenuItem *item;
-    const gchar    *comment;
+    const gchar *comment;
 
     if (keyboard_mode)
     {
@@ -587,7 +575,7 @@ xfce_settings_manager_dialog_query_tooltip (GtkWidget                 *iconview,
         g_assert (GARCON_IS_MENU_ITEM (item));
 
         comment = garcon_menu_item_get_comment (item);
-        if (!exo_str_is_empty (comment))
+        if (!xfce_str_is_empty (comment))
             gtk_tooltip_set_text (tooltip, comment);
 
         g_value_unset (&value);
@@ -601,8 +589,8 @@ xfce_settings_manager_dialog_query_tooltip (GtkWidget                 *iconview,
 
 
 static gboolean
-xfce_settings_manager_dialog_iconview_focus (GtkWidget                 *iconview,
-                                             GdkEventFocus             *event,
+xfce_settings_manager_dialog_iconview_focus (GtkWidget *iconview,
+                                             GdkEventFocus *event,
                                              XfceSettingsManagerDialog *dialog)
 {
     GtkTreePath *path;
@@ -612,9 +600,9 @@ xfce_settings_manager_dialog_iconview_focus (GtkWidget                 *iconview
         /* a mouse click will have focus, tab events not */
         if (!exo_icon_view_get_cursor (EXO_ICON_VIEW (iconview), &path, NULL))
         {
-           path = gtk_tree_path_new_from_indices (0, -1);
-           exo_icon_view_set_cursor (EXO_ICON_VIEW (iconview), path, NULL, FALSE);
-           xfce_settings_manager_dialog_scroll_to_item (iconview, dialog);
+            path = gtk_tree_path_new_from_indices (0, -1);
+            exo_icon_view_set_cursor (EXO_ICON_VIEW (iconview), path, NULL, FALSE);
+            xfce_settings_manager_dialog_scroll_to_item (iconview, dialog);
         }
 
         exo_icon_view_select_path (EXO_ICON_VIEW (iconview), path);
@@ -652,7 +640,7 @@ static void
 xfce_settings_manager_dialog_go_back (XfceSettingsManagerDialog *dialog)
 {
     /* make sure no cursor is shown */
-    gdk_window_set_cursor (gtk_widget_get_window (GTK_WIDGET(dialog)), NULL);
+    gdk_window_set_cursor (gtk_widget_get_window (GTK_WIDGET (dialog)), NULL);
 
     /* reset dialog info */
     xfce_settings_manager_dialog_set_title (dialog, NULL, NULL);
@@ -670,9 +658,8 @@ xfce_settings_manager_dialog_go_back (XfceSettingsManagerDialog *dialog)
     gtk_widget_set_sensitive (dialog->button_back, FALSE);
     gtk_widget_set_sensitive (dialog->button_help, TRUE);
 
-    gtk_widget_show (dialog->filter_button);
-    if (gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (dialog->filter_button)))
-        gtk_widget_show (dialog->revealer);
+    gtk_widget_show (dialog->filter_bar);
+
     gtk_entry_set_text (GTK_ENTRY (dialog->filter_entry), "");
     gtk_widget_grab_focus (dialog->filter_entry);
 
@@ -682,15 +669,15 @@ xfce_settings_manager_dialog_go_back (XfceSettingsManagerDialog *dialog)
 
 
 static void
-xfce_settings_manager_dialog_entry_changed (GtkWidget                 *entry,
+xfce_settings_manager_dialog_entry_changed (GtkWidget *entry,
                                             XfceSettingsManagerDialog *dialog)
 {
-    const gchar    *text;
-    gchar          *normalized;
-    gchar          *filter_text;
-    GList          *li;
-    GtkTreeModel   *model;
-    gint            n_children;
+    const gchar *text;
+    gchar *normalized;
+    gchar *filter_text;
+    GList *li;
+    GtkTreeModel *model;
+    gint n_children;
     DialogCategory *category;
 
     text = gtk_entry_get_text (GTK_ENTRY (entry));
@@ -739,33 +726,17 @@ xfce_settings_manager_dialog_entry_changed (GtkWidget                 *entry,
 
 
 
-static void
-xfce_settings_manager_show_filter_toggled (GtkToggleButton *button,
-                                           gpointer         user_data)
-{
-    XfceSettingsManagerDialog *dialog = XFCE_SETTINGS_MANAGER_DIALOG (user_data);
-    gboolean state;
-
-    state = gtk_toggle_button_get_active (button);
-    gtk_widget_show (dialog->revealer);
-    gtk_revealer_set_reveal_child (GTK_REVEALER (dialog->revealer), state);
-    if (state && GTK_IS_WIDGET (dialog->filter_entry))
-        gtk_widget_grab_focus (dialog->filter_entry);
-}
-
-
-
 static gboolean
-xfce_settings_manager_dialog_entry_key_press (GtkWidget                 *entry,
-                                              GdkEventKey               *event,
+xfce_settings_manager_dialog_entry_key_press (GtkWidget *entry,
+                                              GdkEventKey *event,
                                               XfceSettingsManagerDialog *dialog)
 {
-    GList          *li;
+    GList *li;
     DialogCategory *category;
-    GtkTreePath    *path;
-    gint            n_visible_items;
-    GtkTreeModel   *model;
-    const gchar    *text;
+    GtkTreePath *path;
+    gint n_visible_items;
+    GtkTreeModel *model;
+    const gchar *text;
 
     if (event->keyval == GDK_KEY_Escape)
     {
@@ -827,14 +798,15 @@ xfce_settings_manager_dialog_entry_key_press (GtkWidget                 *entry,
 
 
 
+#ifdef ENABLE_X11
 static void
-xfce_settings_manager_dialog_plug_added (GtkWidget                 *socket,
+xfce_settings_manager_dialog_plug_added (GtkWidget *socket,
                                          XfceSettingsManagerDialog *dialog)
 {
     /* set dialog information from desktop file */
     xfce_settings_manager_dialog_set_title (dialog,
-        garcon_menu_item_get_name (dialog->socket_item),
-        garcon_menu_item_get_icon_name (dialog->socket_item));
+                                            garcon_menu_item_get_name (dialog->socket_item),
+                                            garcon_menu_item_get_icon_name (dialog->socket_item));
 
     /* show socket and hide the categories view */
     gtk_widget_show (dialog->socket_scroll);
@@ -843,17 +815,16 @@ xfce_settings_manager_dialog_plug_added (GtkWidget                 *socket,
     /* button sensitivity */
     gtk_widget_set_sensitive (dialog->button_back, TRUE);
     gtk_widget_set_sensitive (dialog->button_help, dialog->help_page != NULL);
-    gtk_widget_hide (dialog->filter_button);
-    gtk_widget_hide (dialog->revealer);
+    gtk_widget_hide (dialog->filter_bar);
 
     /* plug startup complete */
-    gdk_window_set_cursor (gtk_widget_get_window (GTK_WIDGET(dialog)), NULL);
+    gdk_window_set_cursor (gtk_widget_get_window (GTK_WIDGET (dialog)), NULL);
 }
 
 
 
 static void
-xfce_settings_manager_dialog_plug_removed (GtkWidget                 *socket,
+xfce_settings_manager_dialog_plug_removed (GtkWidget *socket,
                                            XfceSettingsManagerDialog *dialog)
 {
     /* this shouldn't happen */
@@ -863,26 +834,23 @@ xfce_settings_manager_dialog_plug_removed (GtkWidget                 *socket,
     /* restore dialog */
     xfce_settings_manager_dialog_go_back (dialog);
 }
+#endif
 
 
 
 static void
 xfce_settings_manager_dialog_spawn (XfceSettingsManagerDialog *dialog,
-                                    GarconMenuItem            *item)
+                                    GarconMenuItem *item)
 {
-    gchar          *command;
-    gboolean        snotify;
-    GdkScreen      *screen;
-    GdkDisplay     *display;
-    GError         *error = NULL;
-    GFile          *desktop_file;
-    gchar          *filename;
-    XfceRc         *rc;
-    gboolean        pluggable = FALSE;
-    gchar          *cmd;
-    gchar          *uri;
-    GtkWidget      *socket;
-    GdkCursor      *cursor;
+    gchar *command;
+    gboolean snotify;
+    GdkScreen *screen;
+    GError *error = NULL;
+    GFile *desktop_file;
+    gchar *filename;
+    XfceRc *rc;
+    gboolean pluggable = FALSE;
+    gchar *uri;
 
     g_return_if_fail (GARCON_IS_MENU_ITEM (item));
 
@@ -918,13 +886,20 @@ xfce_settings_manager_dialog_spawn (XfceSettingsManagerDialog *dialog,
         xfce_rc_close (rc);
     }
 
-    if (pluggable)
+#ifdef ENABLE_X11
+    if (pluggable && GDK_IS_X11_DISPLAY (gdk_display_get_default ()))
     {
+        GdkCursor *cursor;
+        GtkWidget *socket;
+        gchar *cmd;
+
         /* fake startup notification */
-        display = gdk_display_get_default ();
-        cursor = gdk_cursor_new_for_display (display, GDK_WATCH);
-        gdk_window_set_cursor (gtk_widget_get_window (GTK_WIDGET(dialog)), cursor);
-        g_object_unref (cursor);
+        cursor = gdk_cursor_new_from_name (gdk_display_get_default (), "wait");
+        if (cursor != NULL)
+        {
+            gdk_window_set_cursor (gtk_widget_get_window (GTK_WIDGET (dialog)), cursor);
+            g_object_unref (cursor);
+        }
 
         xfce_settings_manager_dialog_remove_socket (dialog);
 
@@ -932,19 +907,19 @@ xfce_settings_manager_dialog_spawn (XfceSettingsManagerDialog *dialog,
         socket = gtk_socket_new ();
         gtk_container_add (GTK_CONTAINER (dialog->socket_viewport), socket);
         g_signal_connect (G_OBJECT (socket), "plug-added",
-            G_CALLBACK (xfce_settings_manager_dialog_plug_added), dialog);
+                          G_CALLBACK (xfce_settings_manager_dialog_plug_added), dialog);
         g_signal_connect (G_OBJECT (socket), "plug-removed",
-            G_CALLBACK (xfce_settings_manager_dialog_plug_removed), dialog);
+                          G_CALLBACK (xfce_settings_manager_dialog_plug_removed), dialog);
         gtk_widget_show (socket);
 
         /* for info when the plug is attached */
         dialog->socket_item = g_object_ref (item);
 
         /* spawn dialog with socket argument */
-        cmd = g_strdup_printf ("%s --socket-id=%d", command, (gint)gtk_socket_get_id (GTK_SOCKET (socket)));
-        if (!xfce_spawn_command_line_on_screen (screen, cmd, FALSE, FALSE, &error))
+        cmd = g_strdup_printf ("%s --socket-id=%d", command, (gint) gtk_socket_get_id (GTK_SOCKET (socket)));
+        if (!xfce_spawn_command_line (screen, cmd, FALSE, FALSE, TRUE, &error))
         {
-            gdk_window_set_cursor (gtk_widget_get_window (GTK_WIDGET(dialog)), NULL);
+            gdk_window_set_cursor (gtk_widget_get_window (GTK_WIDGET (dialog)), NULL);
 
             xfce_dialog_show_error (GTK_WINDOW (dialog), error,
                                     _("Unable to start \"%s\""), command);
@@ -953,9 +928,10 @@ xfce_settings_manager_dialog_spawn (XfceSettingsManagerDialog *dialog,
         g_free (cmd);
     }
     else
+#endif
     {
         snotify = garcon_menu_item_supports_startup_notification (item);
-        if (!xfce_spawn_command_line_on_screen (screen, command, FALSE, snotify, &error))
+        if (!xfce_spawn_command_line (screen, command, FALSE, snotify, TRUE, &error))
         {
             xfce_dialog_show_error (GTK_WINDOW (dialog), error,
                                     _("Unable to start \"%s\""), command);
@@ -963,18 +939,18 @@ xfce_settings_manager_dialog_spawn (XfceSettingsManagerDialog *dialog,
         }
     }
 
-  g_free (command);
+    g_free (command);
 }
 
 
 
 static void
-xfce_settings_manager_dialog_item_activated (ExoIconView               *iconview,
-                                             GtkTreePath               *path,
+xfce_settings_manager_dialog_item_activated (ExoIconView *iconview,
+                                             GtkTreePath *path,
                                              XfceSettingsManagerDialog *dialog)
 {
-    GtkTreeModel   *model;
-    GtkTreeIter     iter;
+    GtkTreeModel *model;
+    GtkTreeIter iter;
     GarconMenuItem *item;
 
     model = exo_icon_view_get_model (iconview);
@@ -993,14 +969,14 @@ xfce_settings_manager_dialog_item_activated (ExoIconView               *iconview
 
 static gboolean
 xfce_settings_manager_dialog_filter_category (GtkTreeModel *model,
-                                              GtkTreeIter  *iter,
-                                              gpointer      data)
+                                              GtkTreeIter *iter,
+                                              gpointer data)
 {
-    GValue          cat_val = { 0, };
-    GValue          filter_val = { 0, };
-    gboolean        visible;
+    GValue cat_val = G_VALUE_INIT;
+    GValue filter_val = G_VALUE_INIT;
+    gboolean visible;
     DialogCategory *category = data;
-    const gchar    *filter_text;
+    const gchar *filter_text;
 
     /* filter only the active category */
     gtk_tree_model_get_value (model, iter, COLUMN_MENU_DIRECTORY, &cat_val);
@@ -1022,15 +998,15 @@ xfce_settings_manager_dialog_filter_category (GtkTreeModel *model,
 
 
 static void
-xfce_settings_manager_dialog_scroll_to_item (GtkWidget                 *iconview,
+xfce_settings_manager_dialog_scroll_to_item (GtkWidget *iconview,
                                              XfceSettingsManagerDialog *dialog)
 {
     GtkAllocation *alloc = g_new0 (GtkAllocation, 1);
-    GtkTreePath   *path;
-    gint           row, row_height;
-    gdouble        rows;
+    GtkTreePath *path;
+    gint row, row_height;
+    gdouble rows;
     GtkAdjustment *adjustment;
-    gdouble        lower, upper;
+    gdouble lower, upper;
 
     if (exo_icon_view_get_cursor (EXO_ICON_VIEW (iconview), &path, NULL))
     {
@@ -1039,7 +1015,7 @@ xfce_settings_manager_dialog_scroll_to_item (GtkWidget                 *iconview
         gtk_tree_path_free (path);
 
         /* estimated row height */
-        gtk_widget_get_allocation(GTK_WIDGET(iconview), alloc);
+        gtk_widget_get_allocation (GTK_WIDGET (iconview), alloc);
         rows = alloc->height / 56;
         row_height = alloc->height / MAX (1.0, (gint) rows);
 
@@ -1058,8 +1034,8 @@ xfce_settings_manager_dialog_scroll_to_item (GtkWidget                 *iconview
 
 
 static gboolean
-xfce_settings_manager_dialog_key_press_event (GtkWidget                 *iconview,
-                                              GdkEventKey               *event,
+xfce_settings_manager_dialog_key_press_event (GtkWidget *iconview,
+                                              GdkEventKey *event,
                                               XfceSettingsManagerDialog *dialog)
 {
     gboolean result;
@@ -1077,7 +1053,7 @@ xfce_settings_manager_dialog_key_press_event (GtkWidget                 *iconvie
 
 
 static gboolean
-xfce_settings_manager_start_search (GtkWidget                 *iconview,
+xfce_settings_manager_start_search (GtkWidget *iconview,
                                     XfceSettingsManagerDialog *dialog)
 {
     gtk_widget_grab_focus (dialog->filter_entry);
@@ -1089,7 +1065,7 @@ xfce_settings_manager_start_search (GtkWidget                 *iconview,
 static void
 xfce_settings_manager_dialog_category_free (gpointer data)
 {
-    DialogCategory            *category = data;
+    DialogCategory *category = data;
     XfceSettingsManagerDialog *dialog = category->dialog;
 
     dialog->categories = g_list_remove (dialog->categories, category);
@@ -1102,16 +1078,16 @@ xfce_settings_manager_dialog_category_free (gpointer data)
 
 static void
 xfce_settings_manager_dialog_add_category (XfceSettingsManagerDialog *dialog,
-                                           GarconMenuDirectory       *directory)
+                                           GarconMenuDirectory *directory)
 {
-    GtkTreeModel    *filter;
-    GtkWidget       *iconview;
-    GtkWidget       *label;
-    GtkWidget       *separator;
-    GtkWidget       *vbox;
-    PangoAttrList   *attrs;
+    GtkTreeModel *filter;
+    GtkWidget *iconview;
+    GtkWidget *label;
+    GtkWidget *separator;
+    GtkWidget *vbox;
+    PangoAttrList *attrs;
     GtkCellRenderer *render;
-    DialogCategory  *category;
+    DialogCategory *category;
 
     category = g_slice_new0 (DialogCategory);
     category->directory = (GarconMenuDirectory *) g_object_ref (G_OBJECT (directory));
@@ -1120,8 +1096,8 @@ xfce_settings_manager_dialog_add_category (XfceSettingsManagerDialog *dialog,
     /* filter category from main store */
     filter = gtk_tree_model_filter_new (GTK_TREE_MODEL (dialog->store), NULL);
     gtk_tree_model_filter_set_visible_func (GTK_TREE_MODEL_FILTER (filter),
-        xfce_settings_manager_dialog_filter_category,
-        category, xfce_settings_manager_dialog_category_free);
+                                            xfce_settings_manager_dialog_filter_category,
+                                            category, xfce_settings_manager_dialog_category_free);
 
     category->box = vbox = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
     gtk_box_pack_start (GTK_BOX (dialog->category_box), vbox, FALSE, TRUE, 0);
@@ -1158,23 +1134,23 @@ xfce_settings_manager_dialog_add_category (XfceSettingsManagerDialog *dialog,
 
     gtk_widget_set_has_tooltip (iconview, TRUE);
     g_signal_connect (G_OBJECT (iconview), "query-tooltip",
-        G_CALLBACK (xfce_settings_manager_dialog_query_tooltip), dialog);
+                      G_CALLBACK (xfce_settings_manager_dialog_query_tooltip), dialog);
     g_signal_connect (G_OBJECT (iconview), "focus-in-event",
-        G_CALLBACK (xfce_settings_manager_dialog_iconview_focus), dialog);
+                      G_CALLBACK (xfce_settings_manager_dialog_iconview_focus), dialog);
     g_signal_connect (G_OBJECT (iconview), "focus-out-event",
-        G_CALLBACK (xfce_settings_manager_dialog_iconview_focus), dialog);
+                      G_CALLBACK (xfce_settings_manager_dialog_iconview_focus), dialog);
     g_signal_connect (G_OBJECT (iconview), "keynav-failed",
-        G_CALLBACK (xfce_settings_manager_dialog_iconview_keynav_failed), dialog);
+                      G_CALLBACK (xfce_settings_manager_dialog_iconview_keynav_failed), dialog);
     g_signal_connect (G_OBJECT (iconview), "item-activated",
-        G_CALLBACK (xfce_settings_manager_dialog_item_activated), dialog);
+                      G_CALLBACK (xfce_settings_manager_dialog_item_activated), dialog);
     g_signal_connect (G_OBJECT (iconview), "key-press-event",
-        G_CALLBACK (xfce_settings_manager_dialog_key_press_event), dialog);
+                      G_CALLBACK (xfce_settings_manager_dialog_key_press_event), dialog);
     g_signal_connect (G_OBJECT (iconview), "start-interactive-search",
-        G_CALLBACK (xfce_settings_manager_start_search), dialog);
+                      G_CALLBACK (xfce_settings_manager_start_search), dialog);
 
     render = gtk_cell_renderer_pixbuf_new ();
     gtk_cell_layout_pack_start (GTK_CELL_LAYOUT (iconview), render, FALSE);
-    gtk_cell_layout_add_attribute (GTK_CELL_LAYOUT (iconview), render, "icon-name", COLUMN_ICON_NAME);
+    gtk_cell_layout_add_attribute (GTK_CELL_LAYOUT (iconview), render, "gicon", COLUMN_GICON);
     g_object_set (G_OBJECT (render),
                   "stock-size", GTK_ICON_SIZE_DIALOG,
                   "follow-state", TRUE,
@@ -1194,8 +1170,8 @@ xfce_settings_manager_dialog_add_category (XfceSettingsManagerDialog *dialog,
 
 
 static void
-xfce_settings_manager_dialog_menu_collect (GarconMenu  *menu,
-                                           GList      **items)
+xfce_settings_manager_dialog_menu_collect (GarconMenu *menu,
+                                           GList **items)
 {
     GList *elements, *li;
 
@@ -1237,18 +1213,21 @@ xfce_settings_manager_dialog_menu_sort (gconstpointer a,
 static void
 xfce_settings_manager_dialog_menu_reload (XfceSettingsManagerDialog *dialog)
 {
-    GError              *error = NULL;
-    GList               *elements, *li;
-    GList               *lnext;
+    GError *error = NULL;
+    GList *elements, *li;
+    GList *lnext;
     GarconMenuDirectory *directory;
-    GList               *items, *lp;
-    GList               *keywords, *kli;
-    gint                 i = 0;
-    gchar               *item_text;
-    gchar               *normalized;
-    gchar               *filter_text;
-    GString             *item_keywords;
-    DialogCategory      *category;
+    GList *items, *lp;
+    GList *keywords, *kli;
+    gint i = 0;
+    gchar *item_text;
+    gchar *normalized;
+    gchar *filter_text;
+    GtkIconTheme *icon_theme = gtk_icon_theme_get_default ();
+    const gchar *icon_name;
+    GIcon *icon;
+    GString *item_keywords;
+    DialogCategory *category;
 
     g_return_if_fail (XFCE_IS_SETTINGS_MANAGER_DIALOG (dialog));
     g_return_if_fail (GARCON_IS_MENU (dialog->menu));
@@ -1301,9 +1280,9 @@ xfce_settings_manager_dialog_menu_reload (XfceSettingsManagerDialog *dialog)
                         g_string_append (item_keywords, kli->data);
                     }
                     item_text = g_strdup_printf ("%s\n%s\n%s",
-                        garcon_menu_item_get_name (lp->data),
-                        garcon_menu_item_get_comment (lp->data),
-                        item_keywords->str);
+                                                 garcon_menu_item_get_name (lp->data),
+                                                 garcon_menu_item_get_comment (lp->data),
+                                                 item_keywords->str);
                     g_string_free (item_keywords, TRUE);
                     g_list_free (kli);
                     normalized = g_utf8_normalize (item_text, -1, G_NORMALIZE_DEFAULT);
@@ -1311,15 +1290,28 @@ xfce_settings_manager_dialog_menu_reload (XfceSettingsManagerDialog *dialog)
                     filter_text = g_utf8_casefold (normalized, -1);
                     g_free (normalized);
 
+                    icon_name = garcon_menu_item_get_icon_name (lp->data);
+                    if (gtk_icon_theme_has_icon (icon_theme, icon_name))
+                    {
+                        icon = g_themed_icon_new (icon_name);
+                    }
+                    else
+                    {
+                        GFile *file = g_file_new_for_path (icon_name);
+                        icon = g_file_icon_new (file);
+                        g_object_unref (file);
+                    }
+
                     gtk_list_store_insert_with_values (dialog->store, NULL, i++,
-                        COLUMN_NAME, garcon_menu_item_get_name (lp->data),
-                        COLUMN_ICON_NAME, garcon_menu_item_get_icon_name (lp->data),
-                        COLUMN_TOOLTIP, garcon_menu_item_get_comment (lp->data),
-                        COLUMN_MENU_ITEM, lp->data,
-                        COLUMN_MENU_DIRECTORY, directory,
-                        COLUMN_FILTER_TEXT, filter_text, -1);
+                                                       COLUMN_NAME, garcon_menu_item_get_name (lp->data),
+                                                       COLUMN_GICON, icon,
+                                                       COLUMN_TOOLTIP, garcon_menu_item_get_comment (lp->data),
+                                                       COLUMN_MENU_ITEM, lp->data,
+                                                       COLUMN_MENU_DIRECTORY, directory,
+                                                       COLUMN_FILTER_TEXT, filter_text, -1);
 
                     g_free (filter_text);
+                    g_object_unref (icon);
                 }
                 g_list_free (items);
 
@@ -1350,14 +1342,14 @@ xfce_settings_manager_dialog_new (void)
 
 gboolean
 xfce_settings_manager_dialog_show_dialog (XfceSettingsManagerDialog *dialog,
-                                          const gchar               *dialog_name)
+                                          const gchar *dialog_name)
 {
-    GtkTreeModel   *model = GTK_TREE_MODEL (dialog->store);
-    GtkTreeIter     iter;
+    GtkTreeModel *model = GTK_TREE_MODEL (dialog->store);
+    GtkTreeIter iter;
     GarconMenuItem *item;
-    const gchar    *desktop_id;
-    gchar          *name;
-    gboolean        found = FALSE;
+    const gchar *desktop_id;
+    gchar *name;
+    gboolean found = FALSE;
 
     g_return_val_if_fail (XFCE_IS_SETTINGS_MANAGER_DIALOG (dialog), FALSE);
 
@@ -1367,19 +1359,18 @@ xfce_settings_manager_dialog_show_dialog (XfceSettingsManagerDialog *dialog,
     {
         do
         {
-             gtk_tree_model_get (model, &iter, COLUMN_MENU_ITEM, &item, -1);
-             g_assert (GARCON_IS_MENU_ITEM (item));
+            gtk_tree_model_get (model, &iter, COLUMN_MENU_ITEM, &item, -1);
+            g_assert (GARCON_IS_MENU_ITEM (item));
 
-             desktop_id = garcon_menu_item_get_desktop_id (item);
-             if (g_strcmp0 (desktop_id, name) == 0)
-             {
-                  xfce_settings_manager_dialog_spawn (dialog, item);
-                  found = TRUE;
-             }
+            desktop_id = garcon_menu_item_get_desktop_id (item);
+            if (g_strcmp0 (desktop_id, name) == 0)
+            {
+                xfce_settings_manager_dialog_spawn (dialog, item);
+                found = TRUE;
+            }
 
-             g_object_unref (G_OBJECT (item));
-        }
-        while (!found && gtk_tree_model_iter_next (model, &iter));
+            g_object_unref (G_OBJECT (item));
+        } while (!found && gtk_tree_model_iter_next (model, &iter));
     }
 
     g_free (name);
